@@ -76,6 +76,8 @@ GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i 
 | `/bildirimler` | S.O.S çağrıları, katılma istekleri ve sonuçları, okunmamış mesajlar, değerlendirme hatırlatması, övgüler, MVP | **SSR** |
 | `/panel` | Kullanıcı davranışı dashboard'u (`user_events`) ve oyunlaştırma ölçütleri | **SSR** |
 | `/demo` | Rehberli oyunlaştırma demo turu (9 adım, demo verisini sıfırlar) | SSR + rehber kartı istemcide |
+| `/gizlilik` | Gizlilik Politikası (Google Play mağaza girişi için) | Statik (SSG), giriş gerektirmez |
+| `/hesap-sil` | Hesabı silme adımları ve silinen/anonim kalan veriler (Google Play hesap silme bağlantısı) | Statik (SSG), giriş gerektirmez |
 
 Uygulamadaki tüm sayılar veritabanından hesaplanır. Kodda tutulan tek veri saha kataloğudur (`src/lib/venues.ts`): sahalar nadiren değişir ve sayfaları build anında üretilir. Boş bir veritabanında ekranlar anlamlı görünsün diye ilk açılışta örnek oyuncular, son 8 haftanın maçları ve oyları eklenir (`src/lib/db/seed*.ts`); sayılar bu oylardan, uygulamanın kendi kurallarıyla hesaplanır.
 

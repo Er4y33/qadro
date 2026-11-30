@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Info, KeyRound, Palette, Trash2, UserRound } from "lucide-react";
@@ -94,7 +95,9 @@ export function SettingsForm({ name, email }: { name: string; email: string | nu
       <Section icon={Trash2} title="Hesabı Sil" danger>
         <p className="text-xs text-muted">
           Adın &quot;Silinmiş Oyuncu&quot; olarak değişir, e-posta ve şifren silinir, gelecekteki maçlardan çıkarılırsın. Oynanmış maçlardaki
-          kaydın takım arkadaşlarının istatistikleri bozulmasın diye anonim olarak kalır. Bu işlem geri alınamaz.
+          kaydın takım arkadaşlarının istatistikleri bozulmasın diye anonim olarak kalır. Bu işlem geri alınamaz.{" "}
+          <Link href="/hesap-sil" className="underline">Ayrıntılar</Link> ·{" "}
+          <Link href="/gizlilik" className="underline">Gizlilik Politikası</Link>
         </p>
         <form
           onSubmit={(e) => {
