@@ -4,7 +4,7 @@
  */
 
 /** Kullanıcıların veri talepleri için yazacağı ekip (Polaris) adresi. */
-export const CONTACT_EMAIL = "polaris.qadro@gmail.com";
+export const CONTACT_EMAIL = "polaris.qadro.ekip@gmail.com";
 
 /** Metin değiştiğinde bu tarih de güncellenmeli. */
-export const LEGAL_UPDATED_AT = "29 Kasım 2026";
+export const LEGAL_UPDATED_AT = "30 Kasım 2026";
