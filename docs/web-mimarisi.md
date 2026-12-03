@@ -59,7 +59,7 @@ Tarayıcı (istemci)                     Sunucu (Next.js / Vercel)
 |---|---|---|
 | **1xx** | Bilgilendirme | Doğrudan kullanılmıyor |
 | **2xx** | Başarılı | `200 OK`: sayfa açıldı · `201 Created`: yeni maç oluşturuldu · `204 No Content`: maçtan ayrıldın |
-| **3xx** | Yönlendirme (kaynak taşındı) | `307`: giriş yapmamış ziyaretçi `/hosgeldin` ekranına yönlendirilir (`src/middleware.ts`; `/gizlilik`, `/hesap-sil` ve `/.well-known` bu yönlendirmeden muaf) |
+| **3xx** | Yönlendirme (kaynak taşındı) | `307`: giriş yapmamış ziyaretçi `/hosgeldin` ekranına yönlendirilir (`src/middleware.ts`; `/gizlilik`, `/hesap-sil`, `/kosullar` ve `/.well-known` bu yönlendirmeden muaf) |
 | **4xx** | **İstemci** hatası | `400`: eksik/hatalı form · `404`: olmayan bir maç · `409`: maç dolu, zaten kadrodasın ya da e-posta kayıtlı · `401`: giriş yapılmamış ya da şifre hatalı · `403`: giriş var ama yetki yok (oynamadığın maçı değerlendirmek) |
 | **5xx** | Sunucu hatası | `500`: sunucuda beklenmeyen hata |
 
@@ -93,7 +93,7 @@ Qadro **ikisini birlikte** kullanır. Next.js her sayfa için ayrı strateji se�
 
 | Strateji | Açılımı | Nerede, ne zaman üretilir? | Qadro'daki sayfa | Koddaki karşılığı |
 |---|---|---|---|---|
-| **SSG** | Static Site Generation | Sunucuda, **build anında** bir kez | `/giris`, `/hosgeldin`, `/saha/[id]`, `/gizlilik`, `/hesap-sil` | Varsayılan; dinamik sayfalarda `generateStaticParams()` |
+| **SSG** | Static Site Generation | Sunucuda, **build anında** bir kez | `/giris`, `/hosgeldin`, `/saha/[id]`, `/gizlilik`, `/hesap-sil`, `/kosullar` | Varsayılan; dinamik sayfalarda `generateStaticParams()` |
 | **SSR** | Server-Side Rendering | Sunucuda, **her istekte** | `/`, `/mac/[id]`, `/sohbetler`, `/profil`, `/profil/gecmis`, `/takimlar`, `/oyuncu/[id]`, `/bildirimler`: hep güncel veri | `export const dynamic = "force-dynamic"` |
 | **CSR** | Client-Side Rendering | **Tarayıcıda**, JavaScript ile | Maç oluşturma formu, harita, Filtreler, sohbet odasındaki yeni mesaj sorgusu | Dosyanın başında `"use client"` |
 | **ISR** | Incremental Static Regeneration | Statik, belirli aralıklarla **arka planda yenilenir** | `/siralama`: Şehrin En İyileri (sorgu en fazla 5 dakikada bir çalışır, "Sen" satırı tarayıcıda eklenir) | `export const revalidate = 300` |
@@ -210,6 +210,7 @@ git push  ──►  GitHub (Er4y33/qadro)  ──►  Vercel  ──►  canlı
 | `messages`, `chat_reads` | Takım sohbeti mesajları ve her oyuncunun en son gördüğü mesaj (okunmamış sayısı) |
 | `sessions`, `login_attempts` | Oturumlar (anahtarın özeti) ve hatalı giriş denemeleri |
 | `teams`, `team_members`, `match_invites` | Takımlar (kayıtlı kadrolar), üyeleri ve takımla gönderilen maç davetleri |
+| `reports`, `blocks` | Oyuncu/mesaj bildirimleri (sebep, açıklama) ve engellemeler; `players.terms_accepted_at` Kullanım Koşulları onayı |
 | `user_events` | Kullanıcı davranışları: `match_created`, `match_joined`, `message_sent`… → **dashboard** |
 
 **Eşzamanlılık:** Son boş yere iki kişi aynı anda tıklarsa ikisi de girmesin diye katılma bir **işlem (transaction)** içinde yapılır ve maç satırı `SELECT … FOR UPDATE` ile kilitlenir (`src/lib/matches.ts → joinMatch`). İkinci istek birincinin bitmesini bekler, güncel kayıt sayısını görür ve `409 Conflict` alır. Maç sonu oyları da tek işlemde kaydedilir: ortada hata olursa hiçbiri kaydedilmez (`src/lib/reviews.ts`). İşlem desteği `src/lib/db/index.ts → transaction()` içinde, iki sürücü için de (PGlite ve postgres.js) aynı arayüzle yazıldı.
@@ -221,15 +222,18 @@ git push  ──►  GitHub (Er4y33/qadro)  ──►  Vercel  ──►  canlı
 | `GET /api/matches` | Maç listesi | `200` |
 | `POST /api/matches` | Maç oluşturur; gövdede `teamId` varsa takımın üyelerine davet gider (yanıtta `invited`) | `201` + `Location` başlığı · `400` doğrulama hatası |
 | `GET /api/matches/[id]` | Tek maç | `200` · `404` |
-| `POST /api/matches/[id]/participants` | Maça katılır; onaylı katılımlı maçta istek gönderir | `201` kadrodasın · `202 Accepted` istek organizatöre iletildi · `404` · `409` dolu / zaten kadroda / isteğin zaten var |
+| `POST /api/matches/[id]/participants` | Maça katılır; onaylı katılımlı maçta istek gönderir | `201` kadrodasın · `202 Accepted` istek organizatöre iletildi · `403` organizatör seni engelledi · `404` · `409` dolu / zaten kadroda / isteğin zaten var |
 | `DELETE /api/matches/[id]/participants` | Maçtan ayrılır ya da bekleyen isteği geri çeker; `?player=<id>` ile organizatör birini kadrodan çıkarır | `204` · `403` · `404` · `409` organizatör ayrılamaz |
 | `GET /api/matches/[id]/requests` | Bekleyen istekler, her oyuncunun güvenilirliğiyle | `200` · `401` · `403` organizatör değilsin · `404` |
 | `PATCH /api/matches/[id]/requests/[playerId]` | İsteği onaylar ya da reddeder `{ decision }` | `200` · `400` · `403` · `404` · `409` kadro dolu |
 | `GET /api/matches/[id]/messages?after=<id>` | Takım sohbeti mesajları (yalnızca yeniler) | `200` · `401` · `403` kadroda değilsin · `404` |
-| `POST /api/matches/[id]/messages` | Mesaj gönderir `{ body }` | `201` · `400` boş / 500 karakterden uzun · `403` · `404` |
+| `POST /api/matches/[id]/messages` | Mesaj gönderir `{ body }` | `201` · `400` boş / 500 karakterden uzun · `403` kadroda değilsin / koşullar kabul edilmedi · `404` |
+| `POST /api/reports` | Oyuncuyu `{ targetId }` ya da mesajı `{ messageId }` bildirir, `reason` zorunlu | `201` · `400` · `401` · `403` sohbeti göremiyorsun · `404` · `409` zaten bildirdin |
+| `POST /api/blocks` · `DELETE /api/blocks?player=<id>` | Oyuncuyu engeller · engeli kaldırır | `201` / `204` · `400` · `401` · `404` |
+| `POST /api/auth/terms` | Kullanım Koşulları'nı kabul eder (kayıt onayından önce açılmış hesaplar için) | `204` · `401` |
 | `GET /api/notifications` · `POST /api/notifications` | Bildirimler · tümünü okundu işaretle | `200` · `204` · `401` |
 | `POST /api/share` | Paylaşımı olay günlüğüne yazar | `204` |
-| `POST /api/auth/register` | Kayıt olur, oturum açar | `201` + `Set-Cookie` · `400` · `409` e-posta kayıtlı |
+| `POST /api/auth/register` | Kayıt olur, oturum açar; `acceptTerms: true` zorunlu | `201` + `Set-Cookie` · `400` (koşullar kabul edilmedi dahil) · `409` e-posta kayıtlı |
 | `POST /api/auth/login` | Giriş yapar | `200` + `Set-Cookie` · `401` e-posta ya da şifre hatalı · `429 Too Many Requests` + `Retry-After` |
 | `POST /api/auth/logout` | Çıkış yapar | `204` |
 | `GET /api/auth/me` | Giriş yapan oyuncu | `200` · `401` |
@@ -238,7 +242,7 @@ git push  ──►  GitHub (Er4y33/qadro)  ──►  Vercel  ──►  canlı
 | `POST /api/matches/[id]/reviews` | Maç sonu "Takımı Değerlendir" (isteğe bağlı `mvpId`: Maçın Oyuncusu oyu) | `201` · `400` · `401` · `403` bu maçta oynamadın · `404` · `409` maç oynanmadı / zaten değerlendirdin |
 | `GET /api/sos` | Giriş yapan oyuncuya açık S.O.S çağrıları | `200` · `401` |
 | `POST /api/sos` | S.O.S çağrısı başlatır `{ matchId, position }` | `201` · `400` · `401` · `403` kadroda değilsin · `404` · `409` kadro tam / açık çağrı var |
-| `POST /api/sos/[id]/answer` | Çağrıyı kabul eder, kadroya katılır | `201` · `401` · `404` · `409` başkası yanıtladı / maç doldu |
+| `POST /api/sos/[id]/answer` | Çağrıyı kabul eder, kadroya katılır | `201` · `401` · `403` organizatör seni engelledi · `404` · `409` başkası yanıtladı / maç doldu |
 | `GET /api/teams` · `POST /api/teams` | Üyesi olduğun takımlar · takım kaydet `{ name, sport, memberIds }` | `200` · `201` · `400` birlikte oynamadığın oyuncu · `401` |
 | `DELETE /api/teams/[id]` | Takımı siler (yalnızca kurucu) | `204` · `403` · `404` |
 | `GET /api/season` | İçinde bulunulan sezonun XP sıralaması | `200` |
@@ -311,6 +315,19 @@ Sohbet odası ilk mesajları sunucuda okur (SSR), sonra tarayıcı 4 saniyede bi
 | WebSocket / Supabase Realtime | Anlık | Sunucusuz ortamda açık bağlantı tutulamaz; ek servis ve yetkilendirme (RLS politikaları) gerekir |
 
 Maç kadrosu sohbeti için birkaç saniyelik gecikme kabul edilebilir; gerçek zamanlı sürüm yol haritasında.
+
+### Kullanıcı içeriği güvenliği: bildirme ve engelleme (Aralık 2026)
+
+Google Play, sohbet gibi kullanıcı içeriği (UGC) olan uygulamalardan üç şey ister: kayıtta kabul edilen **kullanım koşulları**, uygulama içinden **bildirme** ve **engelleme**. Kurallar `src/lib/safety.ts` içinde:
+
+| Kural | Nasıl |
+|---|---|
+| Koşullar kabul edilmeden içerik üretilemez | Kayıt formunda onay kutusu; API `acceptTerms: true` olmadan `400` verir. Önceden açılmış hesaplar sohbete ilk yazışta kabul eder (`403` + onay kutusu) |
+| Bildirme | Sohbette mesajın altındaki **Bildir**, profilde ⋯ → **Oyuncuyu bildir**. Aynı şey iki kez bildirilemez (benzersiz indeks) |
+| Otomatik gizleme | Admin paneli yok; bildirimler veritabanından incelenir. Bir oyuncu **3 farklı kişiden** bildirim alırsa mesajları herkes için gizlenir |
+| Engelleme | Profilde ⋯ → **Engelle**. Engellenenin mesajları engelleyene gizlenir; engelleyenin maçlarına katılamaz, istek atamaz, S.O.S'ine yanıt veremez (`403`) |
+| Gizlilik | Gizlenen mesajın metni istemciye hiç gönderilmez (SQL'de `CASE`); kimin kimi engellediği/bildirdiği diğer oyunculara gösterilmez |
+| Hesap silme | Engelleme kayıtları iki yönde silinir; bildirimler güvenlik incelemesi için anonim hesaba bağlı kalır |
 
 ### Paylaşım önizleme görseli (Open Graph)
 

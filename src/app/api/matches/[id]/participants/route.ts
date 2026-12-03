@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getMatch, joinMatch, leaveMatch } from "@/lib/matches";
 import { getViewer } from "@/lib/auth";
 import { cancelRequest, removeParticipant, requestToJoin } from "@/lib/requests";
+import { BLOCKED_JOIN_ERROR, blockedByOrganizer } from "@/lib/safety";
 import { unauthorized } from "@/lib/session";
 
 type Params = { params: Promise<{ id: string }> };
@@ -10,7 +11,7 @@ type Params = { params: Promise<{ id: string }> };
  * POST /api/matches/:id/participants → maça katıl
  * 201 Created: kadroya eklendin
  * 202 Accepted: maç onaylı katılımlı; isteğin organizatöre iletildi, sonuç sonra belli olacak
- * 401 giriş yok · 404 maç yok · 409 Conflict: maç dolu, zaten kadrodasın ya da isteğin zaten var / reddedildi
+ * 401 giriş yok · 403 organizatör seni engelledi · 404 maç yok · 409 Conflict: maç dolu, zaten kadrodasın ya da isteğin zaten var / reddedildi
  * Gövde (isteğe bağlı): { position: "OS", x: 50, y: 50 } → sahada seçilen bölge
  */
 export async function POST(request: Request, { params }: Params) {
@@ -26,6 +27,8 @@ export async function POST(request: Request, { params }: Params) {
   const match = await getMatch(id);
   if (!match) return NextResponse.json({ error: "Maç bulunamadı." }, { status: 404 });
   const member = match.participants.some((p) => p.id === viewer.id);
+  // Engellenen oyuncu engelleyenin maçına katılamaz ve istek gönderemez (src/lib/safety.ts)
+  if (!member && (await blockedByOrganizer(id, viewer.id))) return NextResponse.json({ error: BLOCKED_JOIN_ERROR }, { status: 403 });
 
   if (match.requiresApproval && !member && match.organizer.id !== viewer.id) {
     if (match.joined >= match.capacity) return NextResponse.json({ error: "Maç dolu." }, { status: 409 });

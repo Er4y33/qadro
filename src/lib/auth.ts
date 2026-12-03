@@ -118,10 +118,12 @@ export function validateRegistration(body: unknown): { ok: true; name: string; e
   if (name.length < 2 || name.length > 40) errors.push("Ad Soyad 2–40 karakter olmalı.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) errors.push("Geçerli bir e-posta adresi gir.");
   if (password.length < 8 || password.length > 72) errors.push("Şifre en az 8 karakter olmalı.");
+  // Google Play UGC politikası: kullanım koşulları içerik üretmeden önce kabul edilmeli (src/lib/safety.ts)
+  if (b.acceptTerms !== true) errors.push("Kayıt olmak için Kullanım Koşulları'nı kabul etmelisin.");
   return errors.length ? { ok: false, errors } : { ok: true, name, email, password };
 }
 
-/** Yeni oyuncu oluşturur. E-posta kullanılıyorsa null döner (API 409 Conflict verir). */
+/** Yeni oyuncu oluşturur (Kullanım Koşulları kabul edilmiş olarak; onay validateRegistration'da zorunlu). E-posta kullanılıyorsa null döner (API 409 Conflict verir). */
 export async function registerPlayer(name: string, email: string, password: string): Promise<string | null> {
   const db = await getDb();
   const taken = await db.query("SELECT 1 FROM players WHERE email = $1", [email]);
@@ -129,8 +131,8 @@ export async function registerPlayer(name: string, email: string, password: stri
   const id = `u-${randomBytes(5).toString("hex")}`;
   const color = COLORS[randomBytes(1)[0] % COLORS.length];
   await db.query(
-    `INSERT INTO players (id, name, initials, color, level, rating, overall, email, password_hash)
-     VALUES ($1, $2, $3, $4, 1, 4, 70, $5, $6)`,
+    `INSERT INTO players (id, name, initials, color, level, rating, overall, email, password_hash, terms_accepted_at)
+     VALUES ($1, $2, $3, $4, 1, 4, 70, $5, $6, now())`,
     [id, name, initialsOf(name), color, email, await hashPassword(password)],
   );
   await logEvent(id, "user_registered");
@@ -215,6 +217,7 @@ export async function changePassword(viewer: Viewer, current: unknown, next: unk
  * Hesabı silme (KVKK: unutulma hakkı). Oyuncunun geçmiş maçlardaki kaydı takım arkadaşlarının istatistiklerini
  * bozmasın diye satır silinmez, ANONİMLEŞTİRİLİR: ad "Silinmiş Oyuncu" olur, e-posta ve şifre özeti silinir,
  * tüm oturumlar kapatılır, gelecekteki maçlardan çıkarılır ve organize ettiği gelecek maçlar iptal edilir.
+ * Engelleme kayıtları (iki yönde) silinir; yaptığı ve aldığı bildirimler anonim hesaba bağlı kalır (ekip incelemesi için).
  * Bu hesapla bir daha giriş yapılamaz.
  */
 export async function deleteAccount(viewer: Viewer, password: unknown): Promise<AccountResult> {
@@ -235,6 +238,7 @@ export async function deleteAccount(viewer: Viewer, password: unknown): Promise<
       viewer.id,
     ]);
     await tx.query("DELETE FROM sessions WHERE player_id = $1", [viewer.id]);
+    await tx.query("DELETE FROM blocks WHERE blocker_id = $1 OR blocked_id = $1", [viewer.id]);
   });
   return { ok: true }; // çerezi API rotası siler
 }

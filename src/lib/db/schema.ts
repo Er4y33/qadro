@@ -177,6 +177,34 @@ CREATE TABLE IF NOT EXISTS match_invites (
   PRIMARY KEY (match_id, player_id)
 );
 
+-- Kullanıcı içeriği güvenliği (Google Play UGC politikası, src/lib/safety.ts).
+-- Kullanım Koşulları'nın kabul edildiği an: kayıtta zorunlu; daha önce açılmış hesaplar sohbete yazmadan önce kabul eder.
+ALTER TABLE players ADD COLUMN IF NOT EXISTS terms_accepted_at timestamptz;
+
+-- Bildirimler: bir oyuncu başka bir oyuncuyu ya da onun bir mesajını bildirir. Aynı kişi aynı şeyi iki kez bildiremez.
+-- Mesaj silinirse bildirim kalır (message_id boşalır); ekip bildirimleri bu tablodan inceler.
+CREATE TABLE IF NOT EXISTS reports (
+  id           bigserial PRIMARY KEY,
+  reporter_id  text NOT NULL REFERENCES players(id),
+  target_id    text NOT NULL REFERENCES players(id),
+  message_id   bigint REFERENCES messages(id) ON DELETE SET NULL,
+  reason       text NOT NULL CHECK (reason IN ('kufur', 'taciz', 'spam', 'sahte-mac', 'diger')),
+  note         text NOT NULL DEFAULT '' CHECK (char_length(note) <= 300),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  CHECK (reporter_id <> target_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS reports_once_idx ON reports (reporter_id, target_id, COALESCE(message_id, 0));
+CREATE INDEX IF NOT EXISTS reports_target_idx ON reports (target_id);
+
+-- Engellemeler: engellenen oyuncunun mesajları engelleyene gösterilmez; engelleyenin maçlarına katılamaz.
+CREATE TABLE IF NOT EXISTS blocks (
+  blocker_id  text NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  blocked_id  text NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_id, blocked_id),
+  CHECK (blocker_id <> blocked_id)
+);
+
 CREATE INDEX IF NOT EXISTS matches_starts_at_idx ON matches (starts_at);
 CREATE INDEX IF NOT EXISTS user_events_created_at_idx ON user_events (created_at);
 
@@ -208,5 +236,7 @@ ALTER TABLE chat_reads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE match_invites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS schema_meta ENABLE ROW LEVEL SECURITY;
 `;

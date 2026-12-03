@@ -13,8 +13,8 @@ const visit = (path: string, withSession = false) => {
 };
 
 describe("Yasal sayfalar ve middleware", () => {
-  it("/gizlilik ve /hesap-sil giriş yapmadan açılır", () => {
-    for (const path of ["/gizlilik", "/hesap-sil"]) {
+  it("/gizlilik, /hesap-sil ve /kosullar giriş yapmadan açılır", () => {
+    for (const path of ["/gizlilik", "/hesap-sil", "/kosullar"]) {
       expect(visit(path).headers.get("location")).toBeNull();
     }
   });

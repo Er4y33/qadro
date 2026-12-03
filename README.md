@@ -62,11 +62,11 @@ GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i 
 | `/mac/[id]/istekler` | **İstekleri Yönet** ve **Onaylanan Kadro** (organizatöre özel) | **SSR** + CSR |
 | `/mac/olustur` | 3 adımlı maç oluşturma (branş/format → zaman/saha → kurallar, onaylı katılım) | Sunucu bileşeni + CSR form |
 | `/sohbetler` | Takım grupları (okunmamış mesaj sayısıyla) ve birlikte oynanan kişiler | **SSR** + arama istemcide |
-| `/sohbetler/[id]` | Takım sohbeti: kadroya özel, 4 saniyede bir yeni mesaj sorgusu, IBAN kartı | SSR + CSR |
+| `/sohbetler/[id]` | Takım sohbeti: kadroya özel, 4 saniyede bir yeni mesaj sorgusu, IBAN kartı, mesaj bildirme, engellenen/bildirilen oyuncunun mesajı gizli | SSR + CSR |
 | `/profil` | Kendi profilin: XP, seviye, güvenilirlik, seri, sezon, övgüler, başarımlar, oylardan radar grafiği, son maçlar, **Başarını Paylaş** | **SSR** |
 | `/takimlar` | **Takımlarım**: kayıtlı kadrolar; takımla maç açınca üyelere davet gider ve sohbete katılırlar | **SSR** + CSR |
 | `/profil/gecmis` | **Maç Geçmişi**: aylara göre maçlar, Oynandı / Gidilmedi durumu, alınan övgüler, branş filtresi | **SSR** |
-| `/oyuncu/[id]` | Herkese açık oyuncu profili (**Qadro Profilin**), paylaşım önizleme görseli (`opengraph-image`) | **SSR**, giriş gerektirmez |
+| `/oyuncu/[id]` | Herkese açık oyuncu profili (**Qadro Profilin**), paylaşım önizleme görseli (`opengraph-image`), giriş yapana ⋯ menüsünde bildir/engelle | **SSR**, giriş gerektirmez |
 | `/ayarlar` | **Ayarlar**: ad, şifre değiştirme, tema, çıkış, hesabı silme | **SSR** + CSR |
 | `/kesfet` | Haritada açık maçlar (Leaflet + OpenStreetMap) | SSR + harita istemcide (CSR) |
 | `/saha/[id]` | Saha Konumu, yol tarifi | **SSG**: `generateStaticParams` ile her tesis build anında üretilir |
@@ -78,6 +78,7 @@ GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i 
 | `/demo` | Rehberli oyunlaştırma demo turu (9 adım, demo verisini sıfırlar) | SSR + rehber kartı istemcide |
 | `/gizlilik` | Gizlilik Politikası (Google Play mağaza girişi için) | Statik (SSG), giriş gerektirmez |
 | `/hesap-sil` | Hesabı silme adımları ve silinen/anonim kalan veriler (Google Play hesap silme bağlantısı) | Statik (SSG), giriş gerektirmez |
+| `/kosullar` | Kullanım Koşulları: yasak davranışlar, bildirme, engelleme (Google Play kullanıcı içeriği politikası; kayıtta onay zorunlu) | Statik (SSG), giriş gerektirmez |
 
 Uygulamadaki tüm sayılar veritabanından hesaplanır. Kodda tutulan tek veri saha kataloğudur (`src/lib/venues.ts`): sahalar nadiren değişir ve sayfaları build anında üretilir. Boş bir veritabanında ekranlar anlamlı görünsün diye ilk açılışta örnek oyuncular, son 8 haftanın maçları ve oyları eklenir (`src/lib/db/seed*.ts`); sayılar bu oylardan, uygulamanın kendi kurallarıyla hesaplanır.
 

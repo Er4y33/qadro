@@ -130,6 +130,9 @@ export async function seed(db: Db) {
   await seedSportCourts(db);
   await seedTeams(db);
   await keepDemoFresh(db);
+  // Örnek oyuncular (e-postasız, demo hesabı dahil) Kullanım Koşulları'nı kabul etmiş sayılır.
+  // Demo düğmesinin altında "devam ederek koşulları kabul edersin" yazar (AuthForm).
+  await db.query("UPDATE players SET terms_accepted_at = created_at WHERE email IS NULL AND password_hash IS NULL AND terms_accepted_at IS NULL");
 }
 
 /**
