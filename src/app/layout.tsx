@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppFrame } from "@/components/AppFrame";
+import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 
 /** Paylaşım görsellerinin tam adresi için: Vercel'de canlı alan adı, yerelde localhost */
 const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -41,6 +42,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         {/* Mobil öncelikli, masaüstünde kenar menülü tam ekran (src/components/AppFrame.tsx) */}
         <AppFrame>{children}</AppFrame>
+        {/* Çevrimdışı yedek ekranı (public/sw.js → /offline) */}
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

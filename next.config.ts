@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   devIndicators: { position: "bottom-right" },
   // Paylaşım görseli yazı tipini çalışma anında dosyadan okur; Vercel paketine dahil edilsin
   outputFileTracingIncludes: { "/oyuncu/[id]/opengraph-image": ["./assets/fonts/**"] },
+  // Service worker dosyası her açılışta yeniden kontrol edilsin; güncellemeler gecikmeden yayılsın
+  async headers() {
+    return [{ source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] }];
+  },
 };
 
 export default nextConfig;
