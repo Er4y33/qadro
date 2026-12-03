@@ -3,6 +3,7 @@ import { getDb } from "./db";
 import { XP_REWARDS } from "./gamification";
 import { getMatch, joinMatch, logEvent } from "./matches";
 import { POSITIONS } from "./sports";
+import { BLOCKED_JOIN_ERROR, blockedByOrganizer } from "./safety";
 import { getVenue } from "./venues";
 import type { Sport } from "./types";
 
@@ -99,7 +100,7 @@ export async function listOpenSos(viewerId: string): Promise<OpenSosCall[]> {
 
 export type AnswerSosResult =
   | { ok: true; matchId: string; xp: number }
-  | { ok: false; status: 404 | 409; error: string };
+  | { ok: false; status: 403 | 404 | 409; error: string };
 
 /**
  * Çağrıyı kabul eder. Çağrı önce tek SQL cümlesiyle "sahiplenilir" (answered_by IS NULL koşulu);
@@ -108,6 +109,9 @@ export type AnswerSosResult =
 export async function answerSos(callId: string, playerId: string): Promise<AnswerSosResult> {
   if (!/^\d+$/.test(callId)) return { ok: false, status: 404, error: "Çağrı bulunamadı." };
   const db = await getDb();
+  // Maçın organizatörü bu oyuncuyu engellediyse çağrıya yanıt veremez (src/lib/safety.ts)
+  const [call] = await db.query<{ match_id: string }>("SELECT match_id FROM sos_calls WHERE id = $1", [callId]);
+  if (call && (await blockedByOrganizer(call.match_id, playerId))) return { ok: false, status: 403, error: BLOCKED_JOIN_ERROR };
   const [claimed] = await db.query<{ match_id: string; created_at: Date; created_by: string }>(
     `UPDATE sos_calls SET answered_by = $2, answered_at = now()
      WHERE id = $1 AND answered_by IS NULL AND expires_at > now() AND created_by <> $2

@@ -25,6 +25,8 @@ export default function PrivacyPage() {
           <li><strong>Uygulama içi etkinlik:</strong> açtığın veya katıldığın maçlar, sahada seçtiğin mevki, takımların, katılma istekleri, S.O.S çağrıları.</li>
           <li><strong>Mesajlar:</strong> maç kadrosunun takım sohbetine yazdığın mesajlar. Yalnızca o maçın kadrosu görebilir.</li>
           <li><strong>Değerlendirmeler:</strong> maç sonrası verdiğin ve aldığın &quot;Geldi / Gelmedi&quot;, &quot;geç kaldı&quot;, övgü ve MVP oyları. Seviye, puan ve sıralamalar bunlardan hesaplanır.</li>
+          <li><strong>Bildirimler ve engellemeler:</strong> bir oyuncuyu ya da mesajını bildirdiğinde seçtiğin sebep ve açıklama; engellediğin oyuncuların listesi. Bildirimleri yalnızca ekip görür, bildirilen oyuncuya kimin bildirdiği söylenmez.</li>
+          <li><strong>Kullanım koşulları onayı:</strong> Kullanım Koşulları&apos;nı kabul ettiğin tarih.</li>
           <li><strong>Kullanım kayıtları:</strong> uygulamayı geliştirmek için hangi işlemleri yaptığına dair kayıtlar (ör. maça katılma, mesaj gönderme).</li>
           <li><strong>Güvenlik kayıtları:</strong> hatalı giriş denemelerinde e-posta ve IP adresi; kaba kuvvetle şifre denemeyi engellemek için tutulur ve bir gün içinde silinir.</li>
         </ul>
@@ -56,6 +58,7 @@ export default function PrivacyPage() {
           <li>Adın, seviyen ve herkese açık profilin (<code>/oyuncu/…</code>) diğer oyuncular tarafından görülebilir.</li>
           <li>E-posta adresin hiçbir oyuncuya gösterilmez.</li>
           <li>Takım sohbeti mesajları yalnızca ilgili maçın kadrosuna açıktır.</li>
+          <li>Kimi engellediğin ve kimi bildirdiğin diğer oyunculara gösterilmez.</li>
         </ul>
       </section>
 

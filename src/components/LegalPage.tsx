@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LEGAL_UPDATED_AT } from "@/lib/legal";
 
 /**
- * Gizlilik politikası ve hesap silme sayfalarının ortak çerçevesi (sunucu bileşeni).
+ * Gizlilik politikası, hesap silme ve kullanım koşulları sayfalarının ortak çerçevesi (sunucu bileşeni).
  * Uygulama menüsü yok: bu sayfalar Play Store'dan ve tarayıcıdan, giriş yapmadan açılır.
  */
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
@@ -20,6 +20,7 @@ export function LegalPage({ title, children }: { title: string; children: React.
       <footer className="mt-12 flex gap-4 border-t border-line pt-6 text-xs text-muted">
         <Link href="/gizlilik" className="hover:text-fg">Gizlilik Politikası</Link>
         <Link href="/hesap-sil" className="hover:text-fg">Hesabı Silme</Link>
+        <Link href="/kosullar" className="hover:text-fg">Kullanım Koşulları</Link>
       </footer>
     </main>
   );

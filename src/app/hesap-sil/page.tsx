@@ -43,6 +43,7 @@ export default function DeleteAccountPage() {
           <li>Adın (yerine &quot;Silinmiş Oyuncu&quot; yazılır) ve profil görünümün</li>
           <li>Tüm açık oturumların</li>
           <li>Organizatörü olduğun ileri tarihli maçlar ve katıldığın ileri tarihli maçlardaki yerin</li>
+          <li>Engellediğin oyuncuların listesi ve seni engelleyen oyuncuların kayıtları</li>
         </ul>
       </section>
 
@@ -51,7 +52,8 @@ export default function DeleteAccountPage() {
         <p>
           Oynanmış maçlardaki kaydın, bu maçlardaki değerlendirmeler ve takım sohbetlerine yazdığın mesajlar silinmez; ancak artık seninle
           ilişkilendirilemeyecek şekilde &quot;Silinmiş Oyuncu&quot; adıyla görünür. Bunun sebebi, takım arkadaşlarının maç geçmişinin,
-          puanlarının ve sohbetlerinin bozulmamasıdır. Uygulama kullanım kayıtları da bu anonim hesaba bağlı kalır.
+          puanlarının ve sohbetlerinin bozulmamasıdır. Uygulama kullanım kayıtları ile yaptığın ve hakkında yapılan bildirimler de (güvenlik
+          incelemesi için) bu anonim hesaba bağlı kalır.
         </p>
       </section>
 

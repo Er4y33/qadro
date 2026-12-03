@@ -18,9 +18,10 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [errors, setErrors] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const isRegister = mode === "register";
 
-  const send = (url: string, body?: Record<string, FormDataEntryValue>) =>
+  const send = (url: string, body?: Record<string, unknown>) =>
     startTransition(async () => {
       setErrors([]);
       const res = await fetch(url, {
@@ -39,7 +40,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    send(isRegister ? "/api/auth/register" : "/api/auth/login", Object.fromEntries(new FormData(e.currentTarget)));
+    const fields = Object.fromEntries(new FormData(e.currentTarget));
+    send(isRegister ? "/api/auth/register" : "/api/auth/login", isRegister ? { ...fields, acceptTerms } : fields);
   };
 
   return (
@@ -92,6 +94,24 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             </span>
           </label>
 
+          {isRegister && (
+            // Google Play UGC politikası: koşullar kayıtta kabul edilmeden hesap açılmaz (API de 400 verir)
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={acceptTerms}
+                onChange={(e) => setAcceptTerms(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span className="text-muted">
+                <Link href="/kosullar" target="_blank" className="font-semibold text-primary underline">Kullanım Koşulları</Link>
+                &apos;nı ve{" "}
+                <Link href="/gizlilik" target="_blank" className="font-semibold text-primary underline">Gizlilik Politikası</Link>
+                &apos;nı okudum, kabul ediyorum.
+              </span>
+            </label>
+          )}
+
           {errors.length > 0 && (
             <ul role="alert" className="space-y-1 rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger">
               {errors.map((e) => (
@@ -102,7 +122,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
           <button
             type="submit"
-            disabled={pending}
+            disabled={pending || (isRegister && !acceptTerms)}
             className="w-full rounded-xl bg-primary py-3.5 font-semibold text-on-primary shadow-lg shadow-primary/30 disabled:opacity-50"
           >
             {pending ? "Bekle..." : isRegister ? "Kayıt Ol" : "Giriş Yap"}
@@ -121,6 +141,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         >
           <Sparkles size={16} className="text-primary" /> Demo hesabıyla dene
         </button>
+        <p className="mt-2 text-center text-[11px] text-muted">
+          Demo ile devam ederek <Link href="/kosullar" className="underline">Kullanım Koşulları</Link>&apos;nı kabul etmiş olursun.
+        </p>
         <Link href="/demo" className="mt-3 text-center text-sm font-semibold text-primary">
           Rehberli oyunlaştırma turunu başlat →
         </Link>

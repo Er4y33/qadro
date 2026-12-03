@@ -1,6 +1,7 @@
 import "server-only";
 import { getDb } from "./db";
 import { logEvent } from "./matches";
+import { AUTO_HIDE_REPORTERS, hasAcceptedTerms } from "./safety";
 import type { Sport } from "./types";
 
 /*
@@ -8,7 +9,10 @@ import type { Sport } from "./types";
  *
  * Kurallar:
  * - Mesajları yalnızca maçın kadrosundaki oyuncular okuyabilir ve yazabilir (API 403).
- * - Mesaj 1–500 karakter. Boşluklar kırpılır.
+ * - Mesaj 1–500 karakter. Boşluklar kırpılır. Yazmak için Kullanım Koşulları kabul edilmiş olmalı (403).
+ * - Gizlenen mesajlar (src/lib/safety.ts): engellediğin oyuncunun mesajları ("blocked") ve
+ *   AUTO_HIDE_REPORTERS farklı kişiden bildirim almış oyuncunun mesajları ("reported").
+ *   Gizlenen mesajın metni istemciye hiç gönderilmez; gönderen kendi mesajlarını her zaman görür.
  * - Yeni mesajlar istemcide birkaç saniyede bir "?after=<son id>" ile sorulur (polling).
  *   Gerçek zamanlı bağlantı (WebSocket) yerine bu yöntem seçildi: sunucusuz (Vercel) ortamda
  *   ek servis gerektirmez ve kadro sohbeti için birkaç saniyelik gecikme yeterlidir.
@@ -24,7 +28,21 @@ export interface ChatMessageRow {
   color: string;
   body: string;
   createdAt: string;
+  /** Gizlendiyse sebebi; metin boş gelir */
+  hidden: HiddenReason | null;
 }
+
+export type HiddenReason = "blocked" | "reported";
+
+/**
+ * Mesajın gizlenme sebebini veren SQL ifadesi. Sorguda "msg" (messages) takma adı ve
+ * $viewer (izleyen oyuncu) ile $limit (AUTO_HIDE_REPORTERS) parametreleri olmalı.
+ */
+const hiddenSql = (viewer: string, limit: string) => `CASE
+    WHEN msg.sender_id = ${viewer} THEN NULL
+    WHEN EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = ${viewer} AND b.blocked_id = msg.sender_id) THEN 'blocked'
+    WHEN (SELECT count(DISTINCT r.reporter_id) FROM reports r WHERE r.target_id = msg.sender_id) >= ${limit} THEN 'reported'
+  END`;
 
 export interface ChatSummary {
   matchId: string;
@@ -74,12 +92,13 @@ export async function listChats(playerId: string): Promise<ChatSummary[]> {
            UNION SELECT match_id FROM match_invites WHERE player_id = $1) mp
      JOIN matches m ON m.id = mp.match_id
      LEFT JOIN LATERAL (
-       SELECT msg.body, msg.created_at, msg.sender_id, p.name AS sender_name
+       SELECT CASE WHEN ${hiddenSql("$1", "$2")} IS NULL THEN msg.body ELSE 'Gizlenen mesaj' END AS body,
+              msg.created_at, msg.sender_id, p.name AS sender_name
        FROM messages msg JOIN players p ON p.id = msg.sender_id
        WHERE msg.match_id = m.id ORDER BY msg.id DESC LIMIT 1
      ) lm ON true
      ORDER BY COALESCE(lm.created_at, m.created_at) DESC`,
-    [playerId],
+    [playerId, AUTO_HIDE_REPORTERS],
   );
   return rows.map((r) => ({
     matchId: r.match_id,
@@ -106,14 +125,23 @@ export async function getMessages(matchId: string, playerId: string, afterId = 0
   if (!member) return { ok: false, status: 403, error: "Takım sohbeti yalnızca kadrodaki ve davet edilen oyunculara açık." };
 
   const db = await getDb();
-  const rows = await db.query<{ id: string; sender_id: string; name: string; initials: string; color: string; body: string; created_at: Date }>(
+  const rows = await db.query<{
+    id: string;
+    sender_id: string;
+    name: string;
+    initials: string;
+    color: string;
+    body: string;
+    created_at: Date;
+    hidden: HiddenReason | null;
+  }>(
     `SELECT * FROM (
-       SELECT msg.id::text, msg.sender_id, p.name, p.initials, p.color, msg.body, msg.created_at
+       SELECT msg.id::text, msg.sender_id, p.name, p.initials, p.color, msg.body, msg.created_at, ${hiddenSql("$3", "$4")} AS hidden
        FROM messages msg JOIN players p ON p.id = msg.sender_id
        WHERE msg.match_id = $1 AND msg.id > $2
        ORDER BY msg.id DESC LIMIT 200
      ) last ORDER BY id::bigint`,
-    [matchId, afterId],
+    [matchId, afterId, playerId, AUTO_HIDE_REPORTERS],
   );
   const messages = rows.map((r) => ({
     id: Number(r.id),
@@ -121,8 +149,9 @@ export async function getMessages(matchId: string, playerId: string, afterId = 0
     senderName: r.name,
     initials: r.initials,
     color: r.color,
-    body: r.body,
+    body: r.hidden ? "" : r.body,
     createdAt: new Date(r.created_at).toISOString(),
+    hidden: r.hidden,
   }));
   // Okundu bilgisi: son görülen mesaj kaydedilir
   if (messages.length > 0) {
@@ -137,6 +166,8 @@ export async function getMessages(matchId: string, playerId: string, afterId = 0
 
 export type SendResult = { ok: true; message: ChatMessageRow } | { ok: false; status: 400 | 403 | 404; error: string };
 
+export const TERMS_REQUIRED_ERROR = "Sohbete yazmak için önce Kullanım Koşulları'nı kabul etmelisin.";
+
 export async function sendMessage(matchId: string, playerId: string, raw: unknown): Promise<SendResult> {
   const body = typeof raw === "string" ? raw.trim() : "";
   if (body.length === 0 || body.length > MAX_MESSAGE_LENGTH) {
@@ -145,6 +176,7 @@ export async function sendMessage(matchId: string, playerId: string, raw: unknow
   const member = await isMember(matchId, playerId);
   if (member === null) return { ok: false, status: 404, error: "Maç bulunamadı." };
   if (!member) return { ok: false, status: 403, error: "Takım sohbetine yalnızca kadrodaki oyuncular yazabilir." };
+  if (!(await hasAcceptedTerms(playerId))) return { ok: false, status: 403, error: TERMS_REQUIRED_ERROR };
 
   const db = await getDb();
   const [row] = await db.query<{ id: string; created_at: Date; name: string; initials: string; color: string }>(
@@ -170,6 +202,7 @@ export async function sendMessage(matchId: string, playerId: string, raw: unknow
       color: row.color,
       body,
       createdAt: new Date(row.created_at).toISOString(),
+      hidden: null,
     },
   };
 }

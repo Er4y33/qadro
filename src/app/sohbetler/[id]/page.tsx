@@ -5,6 +5,7 @@ import { ChevronLeft, Lock } from "lucide-react";
 import { ChatRoom } from "@/components/ChatRoom";
 import { getMessages } from "@/lib/chat";
 import { getMatch } from "@/lib/matches";
+import { hasAcceptedTerms } from "@/lib/safety";
 import { requireViewer } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Takım Sohbeti | Qadro" };
@@ -17,7 +18,7 @@ export default async function ChatRoomPage({ params }: { params: Promise<{ id: s
   const viewer = await requireViewer();
   const match = await getMatch(id);
   if (!match) notFound();
-  const result = await getMessages(id, viewer.id);
+  const [result, termsAccepted] = await Promise.all([getMessages(id, viewer.id), hasAcceptedTerms(viewer.id)]);
 
   return (
     <>
@@ -37,7 +38,7 @@ export default async function ChatRoomPage({ params }: { params: Promise<{ id: s
       </header>
 
       {result.ok ? (
-        <ChatRoom matchId={match.id} viewerId={viewer.id} initial={result.messages} />
+        <ChatRoom matchId={match.id} viewerId={viewer.id} initial={result.messages} termsAccepted={termsAccepted} />
       ) : (
         <main className="flex flex-1 flex-col items-center justify-center px-8 text-center">
           <Lock size={32} className="text-muted" />

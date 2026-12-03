@@ -5,8 +5,8 @@ import { NextResponse, type NextRequest } from "next/server";
  * Burada yalnızca çerezin VAR olup olmadığına bakılır (hızlı, veritabanına gitmez).
  * Çerezin gerçekten geçerli olup olmadığını sayfalar ve API sunucuda kontrol eder.
  */
-// /gizlilik ve /hesap-sil: Google Play bu sayfalara giriş yapmadan ulaşılabilmesini istiyor.
-const PUBLIC_PATHS = ["/hosgeldin", "/giris", "/kayit", "/saha", "/demo", "/oyuncu", "/gizlilik", "/hesap-sil"];
+// /gizlilik, /hesap-sil ve /kosullar: Google Play bu sayfalara giriş yapmadan ulaşılabilmesini istiyor.
+const PUBLIC_PATHS = ["/hosgeldin", "/giris", "/kayit", "/saha", "/demo", "/oyuncu", "/gizlilik", "/hesap-sil", "/kosullar"];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

@@ -137,10 +137,20 @@ describe("Şifre güvenliği", () => {
   });
 
   it("kayıt formu e-postayı küçük harfe çevirir, kısa şifreyi reddeder", () => {
-    expect(validateRegistration({ name: "Eray Çocuk", email: " Eray@Test.COM ", password: "12345678" })).toMatchObject({
+    expect(validateRegistration({ name: "Eray Çocuk", email: " Eray@Test.COM ", password: "12345678", acceptTerms: true })).toMatchObject({
       ok: true,
       email: "eray@test.com",
     });
-    expect(validateRegistration({ name: "Eray", email: "eray@test.com", password: "123" }).ok).toBe(false);
+    expect(validateRegistration({ name: "Eray", email: "eray@test.com", password: "123", acceptTerms: true }).ok).toBe(false);
+  });
+
+  it("Kullanım Koşulları kabul edilmeden kayıt olunamaz (API 400)", () => {
+    const form = { name: "Eray Çocuk", email: "eray@test.com", password: "12345678" };
+    for (const acceptTerms of [undefined, false, "true", "on"]) {
+      expect(validateRegistration({ ...form, acceptTerms })).toMatchObject({
+        ok: false,
+        errors: ["Kayıt olmak için Kullanım Koşulları'nı kabul etmelisin."],
+      });
+    }
   });
 });

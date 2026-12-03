@@ -29,8 +29,9 @@ const dateFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", 
  * Oyuncu profili görünümü. İki yerde kullanılır:
  * - /profil (own = true): kendi profilin; ayarlar, değerlendirme düğmeleri, panel ve çıkış görünür.
  * - /oyuncu/[id] (own = false): herkese açık profil ("Qadro Profilin"); paylaşılabilir, kişisel düğmeler yok.
+ *   actions: giriş yapmış oyuncu başkasına bakıyorsa sağ üstte bildir/engelle menüsü (PlayerSafetyMenu).
  */
-export function ProfileView({ profile, own }: { profile: Profile; own: boolean }) {
+export function ProfileView({ profile, own, actions }: { profile: Profile; own: boolean; actions?: React.ReactNode }) {
   const { level, current, needed } = levelFromXp(profile.totalXp);
   const badges = evaluateBadges(profile.stats);
   const earned = badges.filter((b) => b.earned);
@@ -49,7 +50,7 @@ export function ProfileView({ profile, own }: { profile: Profile; own: boolean }
           <BackButton />
         )}
         <h1 className="text-center text-lg font-bold lg:text-3xl">{own ? "Profil" : "Oyuncu Profili"}</h1>
-        {own ? <ThemeToggle /> : <span />}
+        {own ? <ThemeToggle /> : (actions ?? <span />)}
       </header>
 
       {/* Masaüstünde iki kolon: solda sabit oyuncu kartı, sağda övgüler, başarımlar ve maçlar */}

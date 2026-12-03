@@ -5,7 +5,7 @@ import { answerSos } from "@/lib/sos";
 
 /**
  * POST /api/sos/:id/answer → S.O.S çağrısını kabul et, maçın kadrosuna katıl
- * 201 Created · 401 giriş yok · 404 çağrı yok · 409 başkası yanıtladı, süre doldu ya da maç doldu
+ * 201 Created · 401 giriş yok · 403 organizatör seni engelledi · 404 çağrı yok · 409 başkası yanıtladı, süre doldu ya da maç doldu
  */
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const viewer = await getViewer();
