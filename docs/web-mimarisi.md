@@ -342,6 +342,8 @@ Google Play'deki Android sürümü (TWA) siteyi tam ekran Chrome içinde açar. 
 
 Kurallar `tests/service-worker.test.ts` içinde dosya sahte bir tarayıcı ortamında çalıştırılarak test edilir.
 
+**Android uygulama bağlantısı:** `public/.well-known/assetlinks.json`, Google Play'deki `com.polaris.qadro` uygulamasının bu siteye ait olduğunu kanıtlar; dosya doğruysa uygulama tarayıcı adres çubuğu olmadan tam ekran açılır. İçinde iki SHA-256 parmak izi var: Google Play'in uygulama imzalama anahtarı (kullanıcılara giden sürüm) ve yükleme anahtarı (Play Console'a yüklenen AAB). Parmak izleri herkese açıktır; imzalama anahtarının kendisi (keystore) depoda **değildir**.
+
 ### Paylaşım önizleme görseli (Open Graph)
 
 `/oyuncu/[id]` bağlantısı WhatsApp'a yapıştırıldığında görünen kart, `src/app/oyuncu/[id]/opengraph-image.tsx` dosyasında sunucuda JSX'ten PNG olarak üretilir (`next/og`). Türkçe harfler için Inter yazı tipi projeyle gelir (`assets/fonts`, OFL lisanslı). "Başarını Paylaş" düğmesi telefonda Web Share API ile işletim sisteminin paylaşım menüsünü açar, masaüstünde bağlantıyı panoya kopyalar.

@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.polaris.qadro",
+      "sha256_cert_fingerprints": [
+        "8D:99:91:E4:34:B6:F3:C8:DB:EF:DA:E1:0C:65:17:5B:0E:60:C7:18:49:9D:17:E7:0B:7C:C9:3D:F0:06:B0:6C",
+        "6D:01:DD:12:77:8F:A3:3C:12:3F:76:D6:2D:AB:1F:8E:73:F2:9F:E3:02:6F:C9:80:9B:36:0A:54:7D:D2:61:E7"
+      ]
+    }
+  }
+]
