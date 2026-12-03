@@ -6,7 +6,7 @@ import { DemoGuide } from "./DemoGuide";
 import { cn } from "./ui";
 
 /** Giriş yapmadan görülen sayfalar: kenar menü gösterilmez, kendi bölünmüş ekran düzenleri vardır */
-const PUBLIC_PREFIXES = ["/hosgeldin", "/giris", "/kayit", "/demo", "/gizlilik", "/hesap-sil", "/kosullar"];
+const PUBLIC_PREFIXES = ["/hosgeldin", "/giris", "/kayit", "/demo", "/gizlilik", "/hesap-sil", "/kosullar", "/offline"];
 
 /**
  * Uygulamanın dış çerçevesi (responsive).

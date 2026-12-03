@@ -13,8 +13,8 @@ const visit = (path: string, withSession = false) => {
 };
 
 describe("Yasal sayfalar ve middleware", () => {
-  it("/gizlilik, /hesap-sil ve /kosullar giriş yapmadan açılır", () => {
-    for (const path of ["/gizlilik", "/hesap-sil", "/kosullar"]) {
+  it("/gizlilik, /hesap-sil, /kosullar ve /offline giriş yapmadan açılır", () => {
+    for (const path of ["/gizlilik", "/hesap-sil", "/kosullar", "/offline"]) {
       expect(visit(path).headers.get("location")).toBeNull();
     }
   });
@@ -23,9 +23,10 @@ describe("Yasal sayfalar ve middleware", () => {
     expect(visit("/ayarlar").headers.get("location")).toBe("https://qadro.test/hosgeldin");
   });
 
-  it("/.well-known yolları middleware kapsamı dışında kalır", () => {
+  it("/.well-known ve /sw.js middleware kapsamı dışında kalır", () => {
     const pattern = new RegExp(`^${config.matcher[0]}$`);
     expect(pattern.test("/.well-known/assetlinks.json")).toBe(false);
+    expect(pattern.test("/sw.js")).toBe(false);
     expect(pattern.test("/ayarlar")).toBe(true);
   });
 });

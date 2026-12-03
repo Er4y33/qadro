@@ -6,7 +6,8 @@ import { NextResponse, type NextRequest } from "next/server";
  * Çerezin gerçekten geçerli olup olmadığını sayfalar ve API sunucuda kontrol eder.
  */
 // /gizlilik, /hesap-sil ve /kosullar: Google Play bu sayfalara giriş yapmadan ulaşılabilmesini istiyor.
-const PUBLIC_PATHS = ["/hosgeldin", "/giris", "/kayit", "/saha", "/demo", "/oyuncu", "/gizlilik", "/hesap-sil", "/kosullar"];
+// /offline: service worker kurulurken (oturumdan bağımsız) önbelleğe alınır.
+const PUBLIC_PATHS = ["/hosgeldin", "/giris", "/kayit", "/saha", "/demo", "/oyuncu", "/gizlilik", "/hesap-sil", "/kosullar", "/offline"];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -25,5 +26,6 @@ export function middleware(request: NextRequest) {
 export const config = {
   // API rotaları kendi 401 yanıtını verir; statik dosyalar ve ikonlar hariç tutulur.
   // .well-known: Android uygulamasının (TWA) siteyi doğrulamak için okuyacağı assetlinks.json burada duracak.
-  matcher: ["/((?!api|_next/static|_next/image|icons|favicon.ico|apple-icon.png|manifest.webmanifest|\\.well-known).*)"],
+  // sw.js: service worker dosyası girişsiz de indirilebilmeli, yoksa tarayıcı yönlendirmeyi reddeder.
+  matcher: ["/((?!api|_next/static|_next/image|icons|favicon.ico|apple-icon.png|manifest.webmanifest|sw\\.js|\\.well-known).*)"],
 };
