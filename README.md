@@ -54,13 +54,13 @@ Tarayıcıda `http://localhost:3000` adresini açın. Arayüz responsive: telefo
 npm test
 ```
 
-120 otomatik test (`tests/` klasörü):
+121 otomatik test (`tests/` klasörü):
 
 | Dosya | Ne test ediliyor |
 |---|---|
 | `gamification.test.ts`, `rules.test.ts`, `filters.test.ts` | Oyun kuralları: seviye/XP, güvenilirlik, çoğunluk oyu, zamanında gelme ve Demir Adam serisi, MVP, haftalık seri, sezonlar, radar değerleri, branşa özel saha bölgeleri ve övgüler, güvenilirlik kademesi, başarımlar, liderlik tablosu, maç filtreleri (Türkiye saatiyle), form doğrulama, şifre özetleme |
 | `database.test.ts`, `features.test.ts` | Bellekte çalışan gerçek PostgreSQL (PGlite) üzerinde senaryolar: kontenjan, değerlendirme yetkisi (403/409), S.O.S, işlem (transaction) geri alma, takım sohbeti yetkisi ve okunmamış sayısı, onaylı katılım (istek, onay, ret, kadrodan çıkarma), giriş deneme sınırı (429), hesap silme, oylardan şehir sıralaması, yanlış branş övgüsünün reddi, Maç Geçmişi, takımlar ve takımla davet |
-| `migrations.test.ts` | Prisma migration'ları boş veritabanına uygulanır: 20 tablo, ikinci çalıştırmada değişiklik yok, varsayılan rol, aynı XP kazancının iki kez yazılamaması, CHECK kuralları, rozet seed'i, bağlantı adresi dönüşümü, ER diyagramı |
+| `migrations.test.ts` | Prisma migration'ları boş veritabanına uygulanır: 20 tablo, ikinci çalıştırmada değişiklik yok, varsayılan rol, aynı XP kazancının iki kez yazılamaması, CHECK kuralları, rozet seed'i, bağlantı adresi dönüşümü ve SSL ayarı, ER diyagramı |
 
 GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i otomatik çalıştırır (`.github/workflows/ci.yml`). Yukarıdaki rozet son durumu gösterir.
 

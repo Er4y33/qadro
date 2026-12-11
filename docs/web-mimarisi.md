@@ -139,7 +139,7 @@ Kök düzen kullanıcı bilgisini sunucuda okumaz (kenar menüdeki ad istemcide 
 
 ### Testler ve sürekli entegrasyon (CI)
 
-`npm test` 120 testi çalıştırır (Vitest). Oyun kuralları saf fonksiyon olarak yazıldığı için (`src/lib/gamification.ts`) doğrudan test edilir. Veritabanı senaryoları ise bellekte açılan PGlite üzerinde koşar; gerçek veritabanına dokunmaz.
+`npm test` 121 testi çalıştırır (Vitest). Oyun kuralları saf fonksiyon olarak yazıldığı için (`src/lib/gamification.ts`) doğrudan test edilir. Veritabanı senaryoları ise bellekte açılan PGlite üzerinde koşar; gerçek veritabanına dokunmaz.
 
 | Test edilen kural | Neden önemli |
 |---|---|
