@@ -1,3 +1,4 @@
+import { BADGES } from "../badges";
 import { seedHistory } from "./seed-history";
 import type { Db } from "./index";
 
@@ -129,10 +130,25 @@ export async function seed(db: Db) {
   await seedApprovalDemo(db);
   await seedSportCourts(db);
   await seedTeams(db);
+  await seedBadges(db);
   await keepDemoFresh(db);
   // Örnek oyuncular (e-postasız, demo hesabı dahil) Kullanım Koşulları'nı kabul etmiş sayılır.
   // Demo düğmesinin altında "devam ederek koşulları kabul edersin" yazar (AuthForm).
   await db.query("UPDATE players SET terms_accepted_at = created_at WHERE email IS NULL AND password_hash IS NULL AND terms_accepted_at IS NULL");
+}
+
+/**
+ * Rozet tanımları: src/lib/badges.ts'teki 8 rozet badges tablosuna eklenir.
+ * Var olan rozete dokunulmaz (ON CONFLICT DO NOTHING); yönetici panelinden yapılan değişiklikler korunur.
+ */
+export async function seedBadges(db: Pick<Db, "query">) {
+  for (const [i, b] of BADGES.entries()) {
+    await db.query(
+      `INSERT INTO badges (id, name, description, icon, hexad, stat, target, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
+      [b.id, b.name, b.description, b.icon, b.hexad, b.stat, b.target, i],
+    );
+  }
 }
 
 /**
