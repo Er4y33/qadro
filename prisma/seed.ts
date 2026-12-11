@@ -12,7 +12,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { seed } from "../src/lib/db/seed";
 import type { Db } from "../src/lib/db";
-import { migrationUrl } from "./connection";
+import { migrationUrl, pgConfig } from "./connection";
 
 const url = migrationUrl();
 if (!url) {
@@ -20,7 +20,7 @@ if (!url) {
   process.exit(1);
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+const prisma = new PrismaClient({ adapter: new PrismaPg(pgConfig(url)) });
 
 /** bigint değerleri (ör. COUNT, BIGSERIAL) seed kodunun beklediği gibi number'a çevrilir */
 function toNumbers<T>(rows: unknown[]): T[] {

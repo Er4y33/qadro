@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { applyMigrations, listMigrations } from "@/lib/db/migrations";
 import { seedBadges } from "@/lib/db/seed";
 import { BADGES } from "@/lib/badges";
-import { migrationUrl } from "../prisma/connection";
+import { migrationUrl, pgConfig } from "../prisma/connection";
 import { parseSchema, toMermaid } from "../scripts/er-diagram";
 
 const pg = new PGlite();
@@ -89,6 +89,14 @@ describe("Bağlantı adresi (prisma/connection.ts)", () => {
       "postgresql://a@127.0.0.1:5432/db?sslmode=disable",
     );
     expect(migrationUrl({})).toBeUndefined();
+  });
+
+  it("pg sürücüsüne sslmode adreste değil ayar olarak verilir (Supabase sertifikası için)", () => {
+    expect(pgConfig("postgresql://u:p@x.pooler.supabase.com:5432/postgres?sslmode=require")).toEqual({
+      connectionString: "postgresql://u:p@x.pooler.supabase.com:5432/postgres",
+      ssl: { rejectUnauthorized: false },
+    });
+    expect(pgConfig("postgresql://u@127.0.0.1:5432/db?sslmode=disable").ssl).toBe(false);
   });
 });
 

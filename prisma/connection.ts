@@ -21,3 +21,16 @@ export function migrationUrl(env: Record<string, string | undefined> = process.e
   url.searchParams.set("sslmode", sslmode);
   return url.toString();
 }
+
+/**
+ * node-postgres (pg) bağlantı ayarı: scripts/migrate.ts ve prisma/seed.ts için.
+ * pg 8, adresteki sslmode=require'ı "sertifikayı tam doğrula" (verify-full) sayar; Supabase havuzunun sertifikası
+ * kendi kök sertifikasıyla imzalı olduğu için bu doğrulama başarısız olur. Uygulamadaki postgres.js ile aynı davranış
+ * seçildi: bağlantı şifreli (SSL), sertifika zinciri doğrulanmaz. Yerel adreste SSL kapalıdır.
+ */
+export function pgConfig(url: string): { connectionString: string; ssl: false | { rejectUnauthorized: false } } {
+  const parsed = new URL(url);
+  const ssl = parsed.searchParams.get("sslmode") === "disable" ? false : ({ rejectUnauthorized: false } as const);
+  parsed.search = "";
+  return { connectionString: parsed.toString(), ssl };
+}

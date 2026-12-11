@@ -11,7 +11,7 @@
 import "dotenv/config";
 import { execFileSync } from "node:child_process";
 import { Client } from "pg";
-import { migrationUrl } from "../prisma/connection";
+import { migrationUrl, pgConfig } from "../prisma/connection";
 
 const BASELINE = "0_init";
 
@@ -20,7 +20,7 @@ function prisma(...args: string[]) {
 }
 
 async function needsBaseline(url: string): Promise<boolean> {
-  const client = new Client({ connectionString: url });
+  const client = new Client(pgConfig(url));
   await client.connect();
   try {
     const { rows } = await client.query<{ players: string | null; migrations: string | null }>(
