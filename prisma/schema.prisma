@@ -1,0 +1,395 @@
+// Qadro veritabanı şeması (Prisma ORM).
+//
+// - Model adları TypeScript'te okunaklı olsun diye İngilizce ve tekil (Player, Match…); veritabanındaki
+//   gerçek tablo ve sütun adları @@map / @map ile korunur (players, match_id…). Böylece mevcut veriye dokunulmadı.
+// - Şema değişiklikleri prisma/migrations altındaki migration dosyalarıyla yapılır (npx prisma migrate dev).
+// - Prisma'nın şemada gösteremediği kurallar migration SQL'inde durur: CHECK kısıtları, ifade (expression)
+//   indeksi ve RLS (Row Level Security). Bunlar "///" yorumlarıyla işaretlendi.
+// - ER diyagramı bu dosyadan üretilir: npm run er (docs/er-diyagrami.md).
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Kullanıcı rolü: oyuncu ya da yönetici (yönetici paneli için)
+enum Role {
+  PLAYER
+  ADMIN
+
+  @@map("role")
+}
+
+/// Oyuncu (kullanıcı). Örnek oyuncuların e-postası ve şifresi yoktur; giriş yalnızca kayıtlı hesaplarla yapılır.
+model Player {
+  id                  String    @id
+  name                String
+  initials            String    @default("")
+  color               String    @default("bg-info")
+  /// Toplam XP'den hesaplanan seviye (maç kartlarında gösterilir)
+  level               Int       @default(1)
+  /// Güvenilirlik puanı (0–5), takım arkadaşlarının oylarından hesaplanır
+  rating              Float     @default(4)
+  overall             Int       @default(70)
+  email               String?   @unique
+  /// scrypt ile özetlenmiş şifre (düz şifre asla saklanmaz)
+  passwordHash        String?   @map("password_hash")
+  role                Role      @default(PLAYER)
+  notificationsSeenAt DateTime? @map("notifications_seen_at") @db.Timestamptz(6)
+  /// Kullanım Koşulları'nın kabul edildiği an (Google Play kullanıcı içeriği politikası)
+  termsAcceptedAt     DateTime? @map("terms_accepted_at") @db.Timestamptz(6)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organizedMatches Match[]            @relation("MatchOrganizer")
+  participations   MatchParticipant[]
+  joinRequests     JoinRequest[]
+  invites          MatchInvite[]      @relation("InvitedPlayer")
+  invitesSent      MatchInvite[]      @relation("InvitedBy")
+  reviewsGiven     MatchReview[]      @relation("Reviewer")
+  reviewsReceived  MatchReview[]      @relation("ReviewTarget")
+  mvpVotesGiven    MatchMvpVote[]     @relation("MvpVoter")
+  mvpVotesReceived MatchMvpVote[]     @relation("MvpTarget")
+  sosCreated       SosCall[]          @relation("SosCreator")
+  sosAnswered      SosCall[]          @relation("SosAnswerer")
+  messages         Message[]
+  chatReads        ChatRead[]
+  ownedTeams       Team[]
+  teamMemberships  TeamMember[]
+  reportsMade      Report[]           @relation("Reporter")
+  reportsReceived  Report[]           @relation("ReportTarget")
+  blocking         Block[]            @relation("Blocker")
+  blockedBy        Block[]            @relation("Blocked")
+  sessions         Session[]
+  events           UserEvent[]
+  xpTransactions   XpTransaction[]
+  badges           UserBadge[]
+
+  @@map("players")
+}
+
+/// Maç. Saha bilgisi kodda (src/lib/venues.ts) olduğu için venueId bir yabancı anahtar değildir.
+/// CHECK: sport (futbol/basketbol/voleybol/tenis), capacity 2–30, price ≥ 0, min_level ≥ 1, title 3–60 karakter
+model Match {
+  id               String   @id
+  venueId          String   @map("venue_id")
+  title            String
+  sport            String
+  format           String
+  startsAt         DateTime @map("starts_at") @db.Timestamptz(6)
+  price            Int      @default(0)
+  capacity         Int
+  minLevel         Int      @default(1) @map("min_level")
+  isPublic         Boolean  @default(true) @map("is_public")
+  /// true ise katılmak için organizatörün onayı gerekir (İstekleri Yönet)
+  requiresApproval Boolean  @default(false) @map("requires_approval")
+  note             String   @default("")
+  organizerId      String   @map("organizer_id")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organizer      Player             @relation("MatchOrganizer", fields: [organizerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  participants   MatchParticipant[]
+  joinRequests   JoinRequest[]
+  invites        MatchInvite[]
+  reviews        MatchReview[]
+  mvpVotes       MatchMvpVote[]
+  sosCalls       SosCall[]
+  messages       Message[]
+  chatReads      ChatRead[]
+  xpTransactions XpTransaction[]
+
+  @@index([startsAt], map: "matches_starts_at_idx")
+  @@map("matches")
+}
+
+/// Kadro: maça katılan oyuncular ve seçtikleri mevki
+model MatchParticipant {
+  matchId  String   @map("match_id")
+  playerId String   @map("player_id")
+  position String?
+  x        Float?
+  y        Float?
+  joinedAt DateTime @default(now()) @map("joined_at") @db.Timestamptz(6)
+
+  match  Match  @relation(fields: [matchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  player Player @relation(fields: [playerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([matchId, playerId])
+  @@map("match_participants")
+}
+
+/// Onaylı katılımlı maçlarda katılma isteği. CHECK: status pending/approved/rejected
+model JoinRequest {
+  matchId   String    @map("match_id")
+  playerId  String    @map("player_id")
+  status    String    @default("pending")
+  position  String?
+  x         Float?
+  y         Float?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(6)
+
+  match  Match  @relation(fields: [matchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([matchId, playerId])
+  @@map("join_requests")
+}
+
+/// Maç sonu değerlendirmesi: bir oyuncunun bir takım arkadaşı için oyu (Geldi/Gelmedi, geç kaldı, övgü).
+/// CHECK: kendine oy verilemez
+model MatchReview {
+  matchId    String   @map("match_id")
+  reviewerId String   @map("reviewer_id")
+  targetId   String   @map("target_id")
+  attended   Boolean
+  late       Boolean  @default(false)
+  praiseId   String?  @map("praise_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  match    Match  @relation(fields: [matchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reviewer Player @relation("Reviewer", fields: [reviewerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  target   Player @relation("ReviewTarget", fields: [targetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([matchId, reviewerId, targetId])
+  @@index([targetId], map: "match_reviews_target_idx")
+  @@map("match_reviews")
+}
+
+/// Maçın oyuncusu (MVP) oyu. CHECK: kendine oy verilemez
+model MatchMvpVote {
+  matchId   String   @map("match_id")
+  voterId   String   @map("voter_id")
+  targetId  String   @map("target_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  match  Match  @relation(fields: [matchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  voter  Player @relation("MvpVoter", fields: [voterId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  target Player @relation("MvpTarget", fields: [targetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([matchId, voterId])
+  @@map("match_mvp_votes")
+}
+
+/// S.O.S çağrısı: eksik kalan kadro için yakındaki oyunculara gönderilen son dakika çağrısı
+model SosCall {
+  id         BigInt    @id @default(autoincrement())
+  matchId    String    @map("match_id")
+  position   String
+  createdBy  String    @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  answeredBy String?   @map("answered_by")
+  answeredAt DateTime? @map("answered_at") @db.Timestamptz(6)
+
+  match    Match   @relation(fields: [matchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  creator  Player  @relation("SosCreator", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  answerer Player? @relation("SosAnswerer", fields: [answeredBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([expiresAt], map: "sos_calls_open_idx", where: raw("(answered_by IS NULL)"))
+  @@map("sos_calls")
+}
+
+/// Takım sohbeti mesajı. CHECK: 1–500 karakter
+model Message {
+  id        BigInt   @id @default(autoincrement())
+  matchId   String   @map("match_id")
+  senderId  String   @map("sender_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  match   Match    @relation(fields: [matchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  sender  Player   @relation(fields: [senderId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reports Report[]
+
+  @@index([matchId, id], map: "messages_match_idx")
+  @@map("messages")
+}
+
+/// Okunmamış mesaj sayısı için oyuncunun sohbette okuduğu son mesaj
+model ChatRead {
+  matchId    String @map("match_id")
+  playerId   String @map("player_id")
+  lastReadId BigInt @default(0) @map("last_read_id")
+
+  match  Match  @relation(fields: [matchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([matchId, playerId])
+  @@map("chat_reads")
+}
+
+/// Kayıtlı kadro (Takımlarım). CHECK: ad 2–40 karakter, geçerli branş
+model Team {
+  id        String   @id
+  ownerId   String   @map("owner_id")
+  name      String
+  sport     String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  owner   Player        @relation(fields: [ownerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  members TeamMember[]
+  invites MatchInvite[]
+
+  @@map("teams")
+}
+
+model TeamMember {
+  teamId   String @map("team_id")
+  playerId String @map("player_id")
+
+  team   Team   @relation(fields: [teamId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([teamId, playerId])
+  @@map("team_members")
+}
+
+/// Takımla maç açılınca üyelere giden davet (davetliler sohbete katılır)
+model MatchInvite {
+  matchId   String   @map("match_id")
+  playerId  String   @map("player_id")
+  invitedBy String   @map("invited_by")
+  teamId    String?  @map("team_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  match   Match  @relation(fields: [matchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  player  Player @relation("InvitedPlayer", fields: [playerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  inviter Player @relation("InvitedBy", fields: [invitedBy], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  team    Team?  @relation(fields: [teamId], references: [id], onUpdate: NoAction)
+
+  @@id([matchId, playerId])
+  @@map("match_invites")
+}
+
+/// Oyuncu ya da mesaj bildirimi (src/lib/safety.ts).
+/// CHECK: geçerli sebep, açıklama ≤ 300 karakter, kendini bildiremez.
+/// İfade indeksi (migration SQL'inde): aynı kişi aynı şeyi bir kez bildirebilir → (reporter_id, target_id, COALESCE(message_id, 0))
+model Report {
+  id         BigInt   @id @default(autoincrement())
+  reporterId String   @map("reporter_id")
+  targetId   String   @map("target_id")
+  messageId  BigInt?  @map("message_id")
+  reason     String
+  note       String   @default("")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  reporter Player   @relation("Reporter", fields: [reporterId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  target   Player   @relation("ReportTarget", fields: [targetId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  message  Message? @relation(fields: [messageId], references: [id], onUpdate: NoAction)
+
+  @@index([targetId], map: "reports_target_idx")
+  @@map("reports")
+}
+
+/// Engelleme: engellenen oyuncunun mesajları gizlenir, engelleyenin maçlarına katılamaz. CHECK: kendini engelleyemez
+model Block {
+  blockerId String   @map("blocker_id")
+  blockedId String   @map("blocked_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  blocker Player @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  blocked Player @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([blockerId, blockedId])
+  @@map("blocks")
+}
+
+/// Oturum: çerezdeki rastgele anahtarın SHA-256 özeti saklanır (Auth.js'e geçişte kaldırılacak)
+model Session {
+  tokenHash String   @id @map("token_hash")
+  playerId  String   @map("player_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("sessions")
+}
+
+/// Giriş denemeleri: 15 dakikada çok fazla hatalı deneme 429 ile engellenir
+model LoginAttempt {
+  id        BigInt   @id @default(autoincrement())
+  email     String
+  ip        String   @default("")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([email, createdAt], map: "login_attempts_email_idx")
+  @@map("login_attempts")
+}
+
+/// Kullanım olayları (davranış dashboard'u /panel için)
+model UserEvent {
+  id        BigInt   @id @default(autoincrement())
+  playerId  String?  @map("player_id")
+  type      String
+  matchId   String?  @map("match_id")
+  payload   Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  player Player? @relation(fields: [playerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([createdAt], map: "user_events_created_at_idx")
+  @@map("user_events")
+}
+
+/// Puan geçmişi: kazanılan her XP bir satırdır. Toplam XP = amount toplamı; haftalık/sezonluk sıralama created_at'ten.
+/// action: matchAttended, onTime, ratedOthers, sosAnswered, mvp (src/lib/gamification.ts → XP_REWARDS); adjustment = yönetici düzeltmesi.
+/// refKey aynı kazancın iki kez yazılmasını önler (ör. "match:<id>" ya da "sos:<id>").
+model XpTransaction {
+  id        BigInt   @id @default(autoincrement())
+  playerId  String   @map("player_id")
+  action    String
+  amount    Int
+  matchId   String?  @map("match_id")
+  refKey    String   @map("ref_key")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  match  Match? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@unique([playerId, action, refKey], map: "xp_transactions_once_idx")
+  @@index([playerId, createdAt], map: "xp_transactions_player_idx")
+  @@index([createdAt], map: "xp_transactions_created_at_idx")
+  @@map("xp_transactions")
+}
+
+/// Rozet tanımı. Koşul = bir istatistik (stat) + hedef değer (target); sunucu otomatik kontrol eder.
+/// stat: matchesPlayed, onTimeStreak, sosAnswered, ratingsGiven, matchesOrganized, venuesVisited, sportsPlayed, mvpAwards
+/// Yönetici panelinden eklenip düzenlenebilir. CHECK: target ≥ 1
+model Badge {
+  id          String   @id
+  name        String
+  description String
+  /// lucide-react simge adı (Flag, Trophy…)
+  icon        String
+  /// Hitap ettiği Hexad oyuncu tipi (Achiever, Socialiser, Philanthropist, Free Spirit, Player)
+  hexad       String
+  stat        String
+  target      Int
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  earnedBy UserBadge[]
+
+  @@map("badges")
+}
+
+/// Kazanılan rozet ve kazanma anı
+model UserBadge {
+  playerId String   @map("player_id")
+  badgeId  String   @map("badge_id")
+  earnedAt DateTime @default(now()) @map("earned_at") @db.Timestamptz(6)
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  badge  Badge  @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, badgeId])
+  @@map("user_badges")
+}

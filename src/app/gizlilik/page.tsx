@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Gizlilik Politikası | Qadro" };
 /**
  * /gizlilik: Google Play mağaza girişinde istenen gizlilik politikası.
  * Statik (SSG): metin build anında üretilir, giriş gerektirmez.
- * Metin veritabanı şemasına (src/lib/db/schema.ts) göre yazıldı; yeni bir veri toplanırsa burası da güncellenmeli.
+ * Metin veritabanı şemasına (prisma/schema.prisma) göre yazıldı; yeni bir veri toplanırsa burası da güncellenmeli.
  */
 export default function PrivacyPage() {
   return (

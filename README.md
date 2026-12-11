@@ -19,6 +19,7 @@ Bu depo, **Web Programlama** ve **Oyunlaştırma Uygulamaları** derslerinin ort
 | Harita | Leaflet + OpenStreetMap (ücretsiz, API anahtarı gerekmez) |
 | Yayın | Vercel |
 | Veritabanı | PostgreSQL: yerelde gömülü **PGlite**, canlıda **Supabase** |
+| ORM ve migration | **Prisma 7** (`prisma/schema.prisma`, `prisma/migrations/`) |
 | API | Next.js Route Handlers ile REST (`/api/...`) |
 | Testler | Vitest + GitHub Actions |
 
@@ -31,7 +32,19 @@ npm install
 npm run dev
 ```
 
-Ayrı bir veritabanı kurmaya gerek yoktur: ilk açılışta proje klasöründe `.qadro-db/` oluşur ve örnek maçlar eklenir. Sıfırlamak için bu klasörü silmek yeterlidir.
+Ayrı bir veritabanı kurmaya gerek yoktur: ilk açılışta proje klasöründe `.qadro-db/` oluşur, `prisma/migrations` uygulanır ve örnek maçlar eklenir. Sıfırlamak için bu klasörü silmek yeterlidir. `npm install` Prisma Client'ı da üretir (`prisma generate`).
+
+### Veritabanı komutları (Prisma)
+
+Bir PostgreSQL bağlantısı (`DATABASE_URL`, `.env` dosyasında) gerektiren komutlar:
+
+| Komut | Ne yapar |
+|---|---|
+| `npm run db:migrate` | Şema değişikliğinden yeni migration üretir ve uygular (`prisma migrate dev`) |
+| `npx prisma migrate deploy` | Bekleyen migration'ları uygular (canlıda build sırasında otomatik) |
+| `npm run db:seed` | Örnek veriyi ekler (`prisma/seed.ts`); tekrar çalıştırmak çoğaltmaz |
+| `npm run db:studio` | Tabloları tarayıcıda gösterir (Prisma Studio) |
+| `npm run er` | ER diyagramını şemadan yeniden üretir → [docs/er-diyagrami.md](docs/er-diyagrami.md) |
 
 Tarayıcıda `http://localhost:3000` adresini açın. Arayüz responsive: telefonda tek kolon ve alt menü, bilgisayarda kenar menülü tam ekran düzen. Telefon görünümünü bilgisayarda denemek için F12 → cihaz simgesi.
 
@@ -41,12 +54,13 @@ Tarayıcıda `http://localhost:3000` adresini açın. Arayüz responsive: telefo
 npm test
 ```
 
-93 otomatik test (`tests/` klasörü):
+121 otomatik test (`tests/` klasörü):
 
 | Dosya | Ne test ediliyor |
 |---|---|
 | `gamification.test.ts`, `rules.test.ts`, `filters.test.ts` | Oyun kuralları: seviye/XP, güvenilirlik, çoğunluk oyu, zamanında gelme ve Demir Adam serisi, MVP, haftalık seri, sezonlar, radar değerleri, branşa özel saha bölgeleri ve övgüler, güvenilirlik kademesi, başarımlar, liderlik tablosu, maç filtreleri (Türkiye saatiyle), form doğrulama, şifre özetleme |
 | `database.test.ts`, `features.test.ts` | Bellekte çalışan gerçek PostgreSQL (PGlite) üzerinde senaryolar: kontenjan, değerlendirme yetkisi (403/409), S.O.S, işlem (transaction) geri alma, takım sohbeti yetkisi ve okunmamış sayısı, onaylı katılım (istek, onay, ret, kadrodan çıkarma), giriş deneme sınırı (429), hesap silme, oylardan şehir sıralaması, yanlış branş övgüsünün reddi, Maç Geçmişi, takımlar ve takımla davet |
+| `migrations.test.ts` | Prisma migration'ları boş veritabanına uygulanır: 20 tablo, ikinci çalıştırmada değişiklik yok, varsayılan rol, aynı XP kazancının iki kez yazılamaması, CHECK kuralları, rozet seed'i, bağlantı adresi dönüşümü ve SSL ayarı, ER diyagramı |
 
 GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i otomatik çalıştırır (`.github/workflows/ci.yml`). Yukarıdaki rozet son durumu gösterir.
 
@@ -86,6 +100,14 @@ Uygulamadaki tüm sayılar veritabanından hesaplanır. Kodda tutulan tek veri s
 ## Klasör yapısı
 
 ```
+prisma/
+├── schema.prisma        # Veritabanı modelleri (tek kaynak)
+├── migrations/          # Sıralı SQL migration'ları (0_init, puan geçmişi ve rozetler…)
+├── seed.ts              # Örnek veri (npm run db:seed)
+└── connection.ts        # Prisma komutlarının bağlantı adresi
+scripts/
+├── migrate.ts           # Build öncesi: baseline + prisma migrate deploy (yalnızca Vercel'de)
+└── er-diagram.ts        # schema.prisma → Mermaid ER diyagramı
 src/
 ├── app/                 # Sayfalar (her klasör bir URL)
 │   ├── api/matches/     # REST API
@@ -100,7 +122,7 @@ src/
 │   └── map/             # Harita (yalnızca tarayıcıda yüklenir)
 └── lib/
     ├── types.ts         # Veri tipleri
-    ├── db/              # Veritabanı bağlantısı, şema ve örnek veri
+    ├── db/              # Veritabanı bağlantısı, migration çalıştırıcı (PGlite) ve örnek veri
     ├── matches.ts       # Maç sorguları (listele, oluştur, katıl, ayrıl)
     ├── requests.ts      # Onaylı katılım: istek, onay/ret, kadrodan çıkarma
     ├── chat.ts          # Takım sohbeti: mesajlar, okunmamış sayısı, kişiler
@@ -122,6 +144,7 @@ src/
 |---|---|
 | [Oyunlaştırma entegrasyon rotası](docs/oyunlastirma-rotasi.md) | Oyunlaştırma Uygulamaları |
 | [Web mimarisi](docs/web-mimarisi.md) | Web Programlama |
+| [ER diyagramı (Mermaid)](docs/er-diyagrami.md) | Web Programlama |
 | [1. hafta: İlk Git deposu](docs/hafta-01-ilk-git-deposu.md) | Web Programlama |
 | [23 Ekim güncellemesi ve olay raporu](docs/23-ekim-guncellemesi.md) | Web Programlama |
 | [Kasım 2026: branşa özel tasarım](docs/kasim-tasarim-guncellemesi.md) | Web Programlama, Oyunlaştırma |

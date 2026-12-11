@@ -139,7 +139,7 @@ Kök düzen kullanıcı bilgisini sunucuda okumaz (kenar menüdeki ad istemcide 
 
 ### Testler ve sürekli entegrasyon (CI)
 
-`npm test` 93 testi çalıştırır (Vitest). Oyun kuralları saf fonksiyon olarak yazıldığı için (`src/lib/gamification.ts`) doğrudan test edilir. Veritabanı senaryoları ise bellekte açılan PGlite üzerinde koşar; gerçek veritabanına dokunmaz.
+`npm test` 121 testi çalıştırır (Vitest). Oyun kuralları saf fonksiyon olarak yazıldığı için (`src/lib/gamification.ts`) doğrudan test edilir. Veritabanı senaryoları ise bellekte açılan PGlite üzerinde koşar; gerçek veritabanına dokunmaz.
 
 | Test edilen kural | Neden önemli |
 |---|---|
@@ -196,7 +196,22 @@ git push  ──►  GitHub (Er4y33/qadro)  ──►  Vercel  ──►  canlı
 | Geliştirme (`npm run dev`) | **PGlite**: WebAssembly ile çalışan gömülü PostgreSQL. Veriler `.qadro-db/` klasöründe | Gerekmez |
 | Canlı (Vercel) | **Supabase** (PostgreSQL) | `DATABASE_URL` ya da `POSTGRES_URL` ortam değişkeni |
 
-İkisinde de **aynı SQL** çalışır (`src/lib/db/`). Tablolar ilk istekte oluşturulur, boşsa örnek veri eklenir.
+İkisinde de **aynı SQL** çalışır (`src/lib/db/`). Boşsa örnek veri eklenir.
+
+### Prisma ve migration'lar (Hafta 11)
+
+Şemanın tek kaynağı **Prisma**'dır: modeller `prisma/schema.prisma`'da, her değişiklik `prisma/migrations/` altında sıralı bir SQL dosyasıdır.
+
+| Adım | Ne olur |
+|---|---|
+| Şema değişikliği | `prisma/schema.prisma` düzenlenir → `npm run db:migrate` yeni migration dosyasını üretir |
+| Canlıya çıkış (Vercel) | `npm run build` önce `scripts/migrate.ts` çalıştırır → `prisma migrate deploy` yalnızca uygulanmamış migration'ları uygular. Build bitmeden yeni sürüm yayına çıkmaz |
+| İlk geçiş (baseline) | Canlı veritabanı Prisma'dan önce kurulduğu için ilk build'de `0_init` "uygulanmış" diye işaretlenir (`migrate resolve`); mevcut veriye dokunulmaz |
+| Yerel ve testler (PGlite) | Prisma CLI gömülü veritabanına bağlanamadığı için aynı SQL dosyaları `src/lib/db/migrations.ts` ile sırayla uygulanır |
+| Örnek veri | `prisma/seed.ts` (`npm run db:seed`); uygulama açılırken de aynı seed fonksiyonları çalışır |
+| ER diyagramı | `npm run er` → [docs/er-diyagrami.md](er-diyagrami.md) (şemadan otomatik) |
+
+Eskiden şema `src/lib/db/schema.ts` içinde tek bir SQL metniydi ve her soğuk başlangıçta kontrol ediliyordu. Artık şema değişiklikleri sürümlü, geri izlenebilir ve yalnızca dağıtım sırasında uygulanıyor. Prisma'nın şemada gösteremediği kurallar (CHECK kısıtları, ifade indeksi, RLS) migration SQL'inde durur. Uygulama kodu şimdilik SQL sorgularıyla çalışıyor; veri katmanı sonraki haftalarda Prisma Client'a taşınacak.
 
 | Tablo | İçerik |
 |---|---|
@@ -212,6 +227,8 @@ git push  ──►  GitHub (Er4y33/qadro)  ──►  Vercel  ──►  canlı
 | `teams`, `team_members`, `match_invites` | Takımlar (kayıtlı kadrolar), üyeleri ve takımla gönderilen maç davetleri |
 | `reports`, `blocks` | Oyuncu/mesaj bildirimleri (sebep, açıklama) ve engellemeler; `players.terms_accepted_at` Kullanım Koşulları onayı |
 | `user_events` | Kullanıcı davranışları: `match_created`, `match_joined`, `message_sent`… → **dashboard** |
+| `xp_transactions` | Puan geçmişi: kazanılan her XP bir satır (eylem, miktar, maç, tarih). Aynı kazanç iki kez yazılamaz |
+| `badges`, `user_badges` | Rozet tanımları (istatistik + hedef) ve kazanılan rozetler; `players.role` oyuncu / yönetici rolü |
 
 **Eşzamanlılık:** Son boş yere iki kişi aynı anda tıklarsa ikisi de girmesin diye katılma bir **işlem (transaction)** içinde yapılır ve maç satırı `SELECT … FOR UPDATE` ile kilitlenir (`src/lib/matches.ts → joinMatch`). İkinci istek birincinin bitmesini bekler, güncel kayıt sayısını görür ve `409 Conflict` alır. Maç sonu oyları da tek işlemde kaydedilir: ortada hata olursa hiçbiri kaydedilmez (`src/lib/reviews.ts`). İşlem desteği `src/lib/db/index.ts → transaction()` içinde, iki sürücü için de (PGlite ve postgres.js) aynı arayüzle yazıldı.
 
@@ -367,5 +384,5 @@ Ayrıntılar: `docs/kasim-tasarim-guncellemesi.md`. Web tarafındaki karşılık
 
 - [ ] Şifremi unuttum (e-posta ile sıfırlama), e-posta doğrulama, Google ile giriş
 - [ ] Gerçek zamanlı sohbet (Supabase Realtime) ve anlık bildirim (Web Push)
-- [ ] Şema değişiklikleri için migration aracı (Drizzle Kit ya da Supabase CLI)
+- [x] Şema değişiklikleri için migration aracı → Prisma 7 (Hafta 11)
 - [ ] Panelde tarih aralığı filtresi ve yalnızca yöneticinin görmesi (rol sistemi)
