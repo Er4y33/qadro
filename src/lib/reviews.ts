@@ -2,7 +2,7 @@ import "server-only";
 import { getDb } from "./db";
 import { onTimeStreak, reliabilityScore, resolveAttendanceCounts, resolveOnTime, XP_REWARDS } from "./gamification";
 import { getMatch, logEvent } from "./matches";
-import { praiseById, praisesFor } from "./praise";
+import { praisesFor } from "./praise";
 import { SPORT_LABELS, type Sport } from "./types";
 import type { LineupSlot, Match } from "./types";
 
@@ -54,28 +54,6 @@ export interface ReviewInput {
 export type SubmitResult =
   | { ok: true; xp: number }
   | { ok: false; status: 400 | 403 | 404 | 409; error: string };
-
-/** İsteğe bağlı "Maçın Oyuncusu" oyu: { mvpId: "oguz" } ya da null */
-export function parseMvp(body: unknown): string | null | undefined {
-  const mvpId = (body as { mvpId?: unknown })?.mvpId;
-  if (mvpId === undefined || mvpId === null) return null;
-  return typeof mvpId === "string" ? mvpId : undefined; // undefined → geçersiz gövde
-}
-
-export function parseReviews(body: unknown): ReviewInput[] | null {
-  const list = (body as { reviews?: unknown })?.reviews;
-  if (!Array.isArray(list) || list.length === 0 || list.length > 30) return null;
-  const parsed: ReviewInput[] = [];
-  for (const item of list) {
-    const r = item as Record<string, unknown>;
-    if (typeof r.playerId !== "string" || typeof r.attended !== "boolean") return null;
-    const praiseId = typeof r.praiseId === "string" && r.attended ? r.praiseId : null;
-    if (praiseId && !praiseById(praiseId)) return null;
-    const late = r.attended && r.late === true;
-    parsed.push({ playerId: r.playerId, attended: r.attended, late, praiseId });
-  }
-  return parsed;
-}
 
 export async function submitReviews(
   matchId: string,

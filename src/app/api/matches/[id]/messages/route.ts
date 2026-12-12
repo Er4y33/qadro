@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiError, parseBody } from "@/lib/api";
+import { MessageSchema } from "@/lib/schemas";
 import { getViewer } from "@/lib/auth";
 import { getMessages, sendMessage } from "@/lib/chat";
 import { unauthorized } from "@/lib/session";
@@ -15,7 +17,7 @@ export async function GET(request: Request, { params }: Params) {
   const { id } = await params;
   const after = Number(new URL(request.url).searchParams.get("after") ?? 0);
   const result = await getMessages(id, viewer.id, Number.isSafeInteger(after) && after > 0 ? after : 0);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return apiError(result.status, result.error);
   return NextResponse.json({ messages: result.messages }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -27,8 +29,9 @@ export async function POST(request: Request, { params }: Params) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
   const { id } = await params;
-  const json = (await request.json().catch(() => ({}))) as { body?: unknown };
-  const result = await sendMessage(id, viewer.id, json.body);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  const parsed = await parseBody(request, MessageSchema);
+  if (!parsed.ok) return parsed.response;
+  const result = await sendMessage(id, viewer.id, parsed.value.body);
+  if (!result.ok) return apiError(result.status, result.error);
   return NextResponse.json({ message: result.message }, { status: 201 });
 }

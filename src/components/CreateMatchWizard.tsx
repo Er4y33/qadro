@@ -17,6 +17,7 @@ import {
 import { SPORT_LABELS, type Sport, type Venue } from "@/lib/types";
 import { FORMATS, SPORT_EMOJI } from "@/lib/sports";
 import { cn } from "./ui";
+import { errorMessages } from "@/lib/api-errors";
 
 const TIMES = ["18:00", "19:00", "20:00", "21:00", "22:00", "23:00"];
 const STEPS = ["Branş ve Format", "Zaman ve Konum", "Kurallar ve Onay"];
@@ -158,7 +159,7 @@ export function CreateMatchWizard({
       if (res.status === 201) {
         setCreatedId(body.id);
         setInvited(body.invited ?? 0);
-      } else setErrors(body.errors ?? [body.error ?? "Maç oluşturulamadı."]);
+      } else setErrors(errorMessages(body, "Maç oluşturulamadı."));
     });
 
   const next = () => {

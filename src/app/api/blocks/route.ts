@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiError, parseBody } from "@/lib/api";
+import { BlockSchema } from "@/lib/schemas";
 import { getViewer } from "@/lib/auth";
 import { blockPlayer, unblockPlayer } from "@/lib/safety";
 import { unauthorized } from "@/lib/session";
@@ -10,9 +12,10 @@ import { unauthorized } from "@/lib/session";
 export async function POST(request: Request) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
-  const body = (await request.json().catch(() => ({}))) as { playerId?: unknown };
-  const result = await blockPlayer(viewer.id, body.playerId);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  const parsed = await parseBody(request, BlockSchema);
+  if (!parsed.ok) return parsed.response;
+  const result = await blockPlayer(viewer.id, parsed.value.playerId);
+  if (!result.ok) return apiError(result.status, result.error);
   return NextResponse.json({ status: "blocked" }, { status: 201 });
 }
 
@@ -24,7 +27,7 @@ export async function DELETE(request: Request) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
   const playerId = new URL(request.url).searchParams.get("player");
-  if (!playerId) return NextResponse.json({ error: "Oyuncu belirtilmedi." }, { status: 400 });
+  if (!playerId) return apiError(400, "Oyuncu belirtilmedi.");
   await unblockPlayer(viewer.id, playerId);
   return new NextResponse(null, { status: 204 });
 }

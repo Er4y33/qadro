@@ -3,6 +3,7 @@ import { getDb } from "./db";
 import { logEvent } from "./matches";
 import { AUTO_HIDE_REPORTERS, hasAcceptedTerms } from "./safety";
 import type { Sport } from "./types";
+import { MAX_MESSAGE_LENGTH } from "./schemas";
 
 /*
  * Takım sohbeti: her maçın kadrosu kendi grup sohbetine sahiptir.
@@ -18,7 +19,7 @@ import type { Sport } from "./types";
  *   ek servis gerektirmez ve kadro sohbeti için birkaç saniyelik gecikme yeterlidir.
  */
 
-export const MAX_MESSAGE_LENGTH = 500;
+export { MAX_MESSAGE_LENGTH };
 
 export interface ChatMessageRow {
   id: number;

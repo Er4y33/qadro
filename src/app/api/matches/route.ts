@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { createMatch, listMatches, validateCreateMatch } from "@/lib/matches";
+import { parseBody } from "@/lib/api";
+import { createMatch, listMatches } from "@/lib/matches";
+import { CreateMatchSchema } from "@/lib/schemas";
 import { getViewer } from "@/lib/auth";
 import { unauthorized } from "@/lib/session";
 import { inviteTeam } from "@/lib/teams";
@@ -15,23 +17,20 @@ export async function GET() {
 /**
  * POST /api/matches → yeni maç
  * 201 Created: oluşturuldu (Location başlığı yeni maçın adresini gösterir)
- * 400 Bad Request: gövde geçersiz
+ * 400 Bad Request: gövde geçersiz (Zod şeması: CreateMatchSchema; yanıtta alan alan hatalar)
  * 401 Unauthorized: giriş yapılmamış
  * Gövdede teamId varsa takımın üyelerine davet gider; yanıttaki "invited" davet edilen kişi sayısıdır.
  */
 export async function POST(request: Request) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
-  const body = await request.json().catch(() => null);
-  const result = validateCreateMatch(body);
-  if (!result.ok) {
-    return NextResponse.json({ errors: result.errors }, { status: 400 });
-  }
-  const id = await createMatch(result.value, viewer.id);
+  const parsed = await parseBody(request, CreateMatchSchema);
+  if (!parsed.ok) return parsed.response;
+  const { teamId, ...input } = parsed.value;
+  const id = await createMatch(input, viewer.id);
   // İsteğe bağlı: kayıtlı takımın üyelerine maç daveti (kadroya eklenmezler; davet edilir ve sohbeti görürler)
-  const teamId = (body as { teamId?: unknown })?.teamId;
   let invited = 0;
-  if (typeof teamId === "string" && teamId) {
+  if (teamId) {
     const invite = await inviteTeam(id, teamId, viewer.id);
     if (invite.ok) invited = invite.invited;
   }

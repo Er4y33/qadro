@@ -139,7 +139,7 @@ Kök düzen kullanıcı bilgisini sunucuda okumaz (kenar menüdeki ad istemcide 
 
 ### Testler ve sürekli entegrasyon (CI)
 
-`npm test` 121 testi çalıştırır (Vitest). Oyun kuralları saf fonksiyon olarak yazıldığı için (`src/lib/gamification.ts`) doğrudan test edilir. Veritabanı senaryoları ise bellekte açılan PGlite üzerinde koşar; gerçek veritabanına dokunmaz.
+`npm test` 138 testi çalıştırır (Vitest). Oyun kuralları saf fonksiyon olarak yazıldığı için (`src/lib/gamification.ts`) doğrudan test edilir. Veritabanı senaryoları ise bellekte açılan PGlite üzerinde koşar; gerçek veritabanına dokunmaz.
 
 | Test edilen kural | Neden önemli |
 |---|---|
@@ -251,7 +251,7 @@ Eskiden şema `src/lib/db/schema.ts` içinde tek bir SQL metniydi ve her soğuk 
 | `GET /api/notifications` · `POST /api/notifications` | Bildirimler · tümünü okundu işaretle | `200` · `204` · `401` |
 | `POST /api/share` | Paylaşımı olay günlüğüne yazar | `204` |
 | `POST /api/auth/register` | Kayıt olur, oturum açar; `acceptTerms: true` zorunlu | `201` + `Set-Cookie` · `400` (koşullar kabul edilmedi dahil) · `409` e-posta kayıtlı |
-| `POST /api/auth/login` | Giriş yapar | `200` + `Set-Cookie` · `401` e-posta ya da şifre hatalı · `429 Too Many Requests` + `Retry-After` |
+| `POST /api/auth/login` | Giriş yapar | `200` + `Set-Cookie` · `400` e-posta ya da şifre boş · `401` e-posta ya da şifre hatalı · `429 Too Many Requests` + `Retry-After` |
 | `POST /api/auth/logout` | Çıkış yapar | `204` |
 | `GET /api/auth/me` | Giriş yapan oyuncu | `200` · `401` |
 | `PATCH /api/auth/me` · `DELETE /api/auth/me` | Ad değiştirir · hesabı siler (anonimleştirir) | `200` / `204` · `400` · `401` · `403` demo hesabı |
@@ -260,7 +260,7 @@ Eskiden şema `src/lib/db/schema.ts` içinde tek bir SQL metniydi ve her soğuk 
 | `GET /api/sos` | Giriş yapan oyuncuya açık S.O.S çağrıları | `200` · `401` |
 | `POST /api/sos` | S.O.S çağrısı başlatır `{ matchId, position }` | `201` · `400` · `401` · `403` kadroda değilsin · `404` · `409` kadro tam / açık çağrı var |
 | `POST /api/sos/[id]/answer` | Çağrıyı kabul eder, kadroya katılır | `201` · `401` · `403` organizatör seni engelledi · `404` · `409` başkası yanıtladı / maç doldu |
-| `GET /api/teams` · `POST /api/teams` | Üyesi olduğun takımlar · takım kaydet `{ name, sport, memberIds }` | `200` · `201` · `400` birlikte oynamadığın oyuncu · `401` |
+| `GET /api/teams` · `POST /api/teams` | Üyesi olduğun takımlar · takım kaydet `{ name, sport, memberIds }` (aynı iş formda Server Action ile de yapılır) | `200` · `201` · `400` doğrulama hatası / birlikte oynamadığın oyuncu · `401` |
 | `DELETE /api/teams/[id]` | Takımı siler (yalnızca kurucu) | `204` · `403` · `404` |
 | `GET /api/season` | İçinde bulunulan sezonun XP sıralaması | `200` |
 | `POST /api/demo/start` | Demo maçlarını yeniden kurar, demo oyuncusu olarak oturum açar | `201` + `Set-Cookie` |
@@ -276,6 +276,46 @@ curl -i -X POST http://localhost:3000/api/matches/elbistan-basket/participants  
 Tarayıcıda F12 → **Network** sekmesinde de "Maça Katıl" dendiğinde giden `POST` isteği ve dönen `201` görülebilir.
 
 Maç uç noktaları giriş ister; çerez yoksa `401 Unauthorized` döner.
+
+### Girdi doğrulama (Zod) ve tek biçimli hata yanıtı (Hafta 11)
+
+Bir isteğin sunucudaki yolu:
+
+| Katman | Dosya | Görevi |
+|---|---|---|
+| Middleware | `src/middleware.ts` | Hızlı ön kontrol: giriş yapmamış ziyaretçiyi sayfalardan `/hosgeldin`'e yönlendirir. API'ye dokunmaz; her uç kendi `401`'ini verir |
+| Route Handler / Server Action | `src/app/api/**/route.ts`, `src/app/(tabs)/takimlar/actions.ts` | Gövdeyi okur, **Zod** şemasıyla doğrular, oturuma bakar |
+| İş kuralı ve veri | `src/lib/*.ts` (`server-only`) | Yalnızca doğrulanmış veriyle çalışır; HTTP'den habersizdir. Aynı fonksiyonu hem API hem Server Action çağırır |
+
+- **Şemalar tek dosyada:** `src/lib/schemas.ts`. Örnek: `TeamSchema`, `CreateMatchSchema` (branş–format ve branş–saha uyumu, geçmiş tarih gibi birden çok alana bakan kurallar `superRefine` ile), `RegisterSchema`, `ReviewsSchema`, `ReportSchema`. Şema yalnızca biçimi denetler; "birlikte oynadın mı?", "maç dolu mu?" gibi veritabanı gerektiren kurallar `src/lib`'de kalır.
+- **Gövde okuma:** `parseBody(request, Şema)` (`src/lib/api.ts`) bozuk JSON'da `400 "İstek gövdesi geçerli JSON olmalı."`, nesne olmayan JSON'da (`"metin"`, `[ ]`) yine `400` döner. Eskiden bozuk JSON sessizce `{}` sayılıyordu.
+- **Tek hata biçimi:** bütün hata yanıtları `apiError()` ile üretilir:
+
+  ```json
+  { "error": "Takım adı 2–40 karakter olmalı.",
+    "fields": { "name": ["Takım adı 2–40 karakter olmalı."], "memberIds": ["Takıma en az bir oyuncu ekle."] } }
+  ```
+
+  `error` her hata yanıtında var (istemci yalnızca bunu göstererek çalışabilir); `fields` yalnızca doğrulama hatalarında (`400`) gelir ve formlar mesajı ilgili alanın altında gösterir (`src/lib/api-errors.ts`). Eskiden doğrulama hataları `{ errors: [...] }`, diğerleri `{ error }` biçimindeydi.
+- **Türkçe mesajlar:** şemalardaki mesajlar Türkçe yazıldı; özel mesaj yazılmayan durumlar için Zod'un Türkçe dil paketi açık (`z.config(z.locales.tr())`).
+- **Sayılar:** formdan ve sorgu parametresinden her şey metin gelir; `z.coerce.number()` `"150"`'yi `150`'ye çevirir, `12.5` gibi ondalıklı ücreti `int()` reddeder.
+
+**Ders notundan farklar:** Ders notunda hata biçimi `{ hata: { mesaj, ayrinti } }`. Qadro'nun kodu İngilizce adlandırıldığı ve 11 istemci bileşeni zaten `error` alanını okuduğu için aynı fikir `{ error, fields }` adlarıyla uygulandı. Ders notundaki `proxy.ts`, Next.js 16'nın adıdır; Qadro Next.js 15'te olduğu için aynı dosyanın adı `middleware.ts`.
+
+### Server Action: takım kaydetme formu
+
+`Takımlarım → Yeni Takım Kaydet` formu bir **Server Action**'a bağlı ve `useActionState` ile çalışır:
+
+| Parça | Dosya |
+|---|---|
+| Action (`"use server"`) | `src/app/(tabs)/takimlar/actions.ts` → `createTeamAction(öncekiDurum, formData)` |
+| Form (istemci bileşeni) | `src/components/TeamManager.tsx` → `useActionState(createTeamAction, {})` |
+
+- Düğmelerle seçilen branş ve oyuncular forma gizli alan (`<input type="hidden">`) olarak eklenir; seçilen her oyuncu `memberIds` adıyla bir kez gelir (`formData.getAll`).
+- Doğrulama başarısızsa action `{ fields }` döndürür; hata takım adının ve oyuncu listesinin altında görünür. Yazılan ad ve seçimler state'te durduğu için kaybolmaz.
+- Kayıt başarılıysa `revalidatePath("/takimlar")` listeyi sunucudan yeniden çizer; ayrıca `fetch` ya da `router.refresh()` gerekmez. Form kapanır.
+- Server Action dışarıdan da çağrılabilen herkese açık bir uçtur: oturum ve doğrulama action'ın içinde yapılır. "Kaydet" düğmesi artık geçersiz formda devre dışı bırakılmıyor; kuralı sunucu uyguluyor ve hatayı gösteriyor.
+- Aynı işi yapan `POST /api/teams` duruyor: ikisi de `TeamSchema` ile doğrular ve `createTeam` fonksiyonunu çağırır.
 
 ### Kimlik doğrulama (kayıt ve giriş)
 
