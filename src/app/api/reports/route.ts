@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiError, parseBody } from "@/lib/api";
+import { ReportSchema } from "@/lib/schemas";
 import { getViewer } from "@/lib/auth";
 import { reportPlayer } from "@/lib/safety";
 import { unauthorized } from "@/lib/session";
@@ -12,7 +14,9 @@ import { unauthorized } from "@/lib/session";
 export async function POST(request: Request) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
-  const result = await reportPlayer(viewer.id, await request.json().catch(() => null));
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  const parsed = await parseBody(request, ReportSchema);
+  if (!parsed.ok) return parsed.response;
+  const result = await reportPlayer(viewer.id, parsed.value);
+  if (!result.ok) return apiError(result.status, result.error);
   return NextResponse.json({ status: "reported" }, { status: 201 });
 }

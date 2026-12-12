@@ -99,7 +99,7 @@ describe("Maç oluşturma doğrulaması (API 400)", () => {
 
   it("branşa uymayan saha reddedilir (tenis maçı futbol sahasında olmaz)", () => {
     const result = validateCreateMatch({ ...valid, venueId: "elbistan-sentetik" });
-    expect(result).toEqual({ ok: false, errors: ["Bu sahada seçilen branş oynanamıyor."] });
+    expect(result).toMatchObject({ ok: false, errors: ["Bu sahada seçilen branş oynanamıyor."] });
   });
 
   it("boş gövdede tüm hatalar birlikte döner", () => {

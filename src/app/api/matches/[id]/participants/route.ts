@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiError, readJson } from "@/lib/api";
+import { JoinSlotSchema } from "@/lib/schemas";
 import { getMatch, joinMatch, leaveMatch } from "@/lib/matches";
 import { getViewer } from "@/lib/auth";
 import { cancelRequest, removeParticipant, requestToJoin } from "@/lib/requests";
@@ -18,26 +20,24 @@ export async function POST(request: Request, { params }: Params) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
   const { id } = await params;
-  const body = (await request.json().catch(() => ({}))) as { position?: unknown; x?: unknown; y?: unknown };
-  const slot =
-    typeof body.position === "string" && typeof body.x === "number" && typeof body.y === "number"
-      ? { position: body.position.slice(0, 8), x: body.x, y: body.y }
-      : undefined;
+  // Gövde isteğe bağlı: boşsa ya da bölge seçilmemişse oyuncu mevkisiz katılır
+  const json = await readJson(request);
+  const empty = json === undefined || json === null || (typeof json === "object" && Object.keys(json).length === 0);
+  const parsedSlot = JoinSlotSchema.safeParse(empty ? undefined : json);
+  if (!parsedSlot.success) return apiError(400, "Seçilen saha bölgesi geçersiz.");
+  const slot = parsedSlot.data;
 
   const match = await getMatch(id);
-  if (!match) return NextResponse.json({ error: "Maç bulunamadı." }, { status: 404 });
+  if (!match) return apiError(404, "Maç bulunamadı.");
   const member = match.participants.some((p) => p.id === viewer.id);
   // Engellenen oyuncu engelleyenin maçına katılamaz ve istek gönderemez (src/lib/safety.ts)
-  if (!member && (await blockedByOrganizer(id, viewer.id))) return NextResponse.json({ error: BLOCKED_JOIN_ERROR }, { status: 403 });
+  if (!member && (await blockedByOrganizer(id, viewer.id))) return apiError(403, BLOCKED_JOIN_ERROR);
 
   if (match.requiresApproval && !member && match.organizer.id !== viewer.id) {
-    if (match.joined >= match.capacity) return NextResponse.json({ error: "Maç dolu." }, { status: 409 });
+    if (match.joined >= match.capacity) return apiError(409, "Maç dolu.");
     const result = await requestToJoin(id, viewer.id, slot);
     if (result === "requested") return NextResponse.json({ status: "requested" }, { status: 202 });
-    return NextResponse.json(
-      { error: result === "declined_before" ? "Organizatör bu maç için isteğini kabul etmedi." : "İsteğin zaten organizatörde, onay bekliyor." },
-      { status: 409 },
-    );
+    return apiError(409, result === "declined_before" ? "Organizatör bu maç için isteğini kabul etmedi." : "İsteğin zaten organizatörde, onay bekliyor.");
   }
 
   const result = await joinMatch(id, viewer.id, slot);
@@ -45,11 +45,11 @@ export async function POST(request: Request, { params }: Params) {
     case "joined":
       return NextResponse.json({ status: "joined" }, { status: 201 });
     case "not_found":
-      return NextResponse.json({ error: "Maç bulunamadı." }, { status: 404 });
+      return apiError(404, "Maç bulunamadı.");
     case "already_joined":
-      return NextResponse.json({ error: "Zaten bu maçın kadrosundasın." }, { status: 409 });
+      return apiError(409, "Zaten bu maçın kadrosundasın.");
     case "full":
-      return NextResponse.json({ error: "Maç dolu, son yer başkası tarafından alındı." }, { status: 409 });
+      return apiError(409, "Maç dolu, son yer başkası tarafından alındı.");
   }
 }
 
@@ -66,7 +66,7 @@ export async function DELETE(request: Request, { params }: Params) {
   const target = new URL(request.url).searchParams.get("player");
   if (target && target !== viewer.id) {
     const result = await removeParticipant(id, viewer.id, target);
-    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+    if (!result.ok) return apiError(result.status, result.error);
     return new NextResponse(null, { status: 204 });
   }
 
@@ -76,10 +76,10 @@ export async function DELETE(request: Request, { params }: Params) {
     case "left":
       return new NextResponse(null, { status: 204 });
     case "not_found":
-      return NextResponse.json({ error: "Maç bulunamadı." }, { status: 404 });
+      return apiError(404, "Maç bulunamadı.");
     case "not_member":
-      return NextResponse.json({ error: "Bu maçın kadrosunda değilsin." }, { status: 404 });
+      return apiError(404, "Bu maçın kadrosunda değilsin.");
     case "organizer":
-      return NextResponse.json({ error: "Organizatör kendi maçından ayrılamaz." }, { status: 409 });
+      return apiError(409, "Organizatör kendi maçından ayrılamaz.");
   }
 }

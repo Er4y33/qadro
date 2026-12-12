@@ -1,6 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
-import { NextResponse } from "next/server";
+import { apiError } from "./api";
 import { getViewer, type Viewer } from "./auth";
 
 /** Sayfalar için: giriş yapılmamışsa (ya da oturum süresi dolmuşsa) giriş ekranına yönlendirir. */
@@ -11,4 +11,4 @@ export async function requireViewer(): Promise<Viewer> {
 }
 
 /** API rotaları için standart 401 yanıtı */
-export const unauthorized = () => NextResponse.json({ error: "Bu işlem için giriş yapmalısın." }, { status: 401 });
+export const unauthorized = () => apiError(401, "Bu işlem için giriş yapmalısın.");

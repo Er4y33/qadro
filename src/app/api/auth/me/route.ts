@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiError, parseBody } from "@/lib/api";
+import { DeleteAccountSchema, UpdateNameSchema } from "@/lib/schemas";
 import { cookies } from "next/headers";
 import { deleteAccount, getViewer, SESSION_COOKIE, updateName } from "@/lib/auth";
 import { logEvent } from "@/lib/matches";
@@ -15,9 +17,11 @@ export async function GET() {
 export async function PATCH(request: Request) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
-  const body = (await request.json().catch(() => ({}))) as { name?: unknown };
+  const parsed = await parseBody(request, UpdateNameSchema);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.value;
   const result = await updateName(viewer, body.name);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return apiError(result.status, result.error);
   return NextResponse.json({ ok: true });
 }
 
@@ -25,9 +29,11 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
-  const body = (await request.json().catch(() => ({}))) as { password?: unknown };
+  const parsed = await parseBody(request, DeleteAccountSchema);
+  if (!parsed.ok) return parsed.response;
+  const body = parsed.value;
   const result = await deleteAccount(viewer, body.password);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return apiError(result.status, result.error);
   (await cookies()).delete(SESSION_COOKIE);
   await logEvent(viewer.id, "account_deleted");
   return new NextResponse(null, { status: 204 });

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { apiError, parseBody } from "@/lib/api";
+import { ReviewsSchema } from "@/lib/schemas";
 import { getViewer } from "@/lib/auth";
-import { parseMvp, parseReviews, submitReviews } from "@/lib/reviews";
+import { submitReviews } from "@/lib/reviews";
 import { unauthorized } from "@/lib/session";
 
 /**
@@ -16,12 +18,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!viewer) return unauthorized();
   const { id } = await params;
 
-  const body = await request.json().catch(() => null);
-  const reviews = parseReviews(body);
-  const mvpId = parseMvp(body);
-  if (!reviews || mvpId === undefined) return NextResponse.json({ error: "Değerlendirme listesi geçersiz." }, { status: 400 });
+  const parsed = await parseBody(request, ReviewsSchema);
+  if (!parsed.ok) return parsed.response;
 
-  const result = await submitReviews(id, viewer.id, reviews, mvpId);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  const result = await submitReviews(id, viewer.id, parsed.value.reviews, parsed.value.mvpId);
+  if (!result.ok) return apiError(result.status, result.error);
   return NextResponse.json({ xp: result.xp }, { status: 201 });
 }

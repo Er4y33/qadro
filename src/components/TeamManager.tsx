@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Plus, Trash2, UsersRound } from "lucide-react";
 import type { Teammate } from "@/lib/chat";
 import type { Team } from "@/lib/teams";
+import { createTeamAction, type TeamFormState } from "@/app/(tabs)/takimlar/actions";
 import { SPORT_EMOJI } from "@/lib/sports";
 import { SPORT_LABELS, type Sport } from "@/lib/types";
 import { Avatar, cn } from "./ui";
@@ -14,7 +15,12 @@ import { Avatar, cn } from "./ui";
  * Takımlar = kayıtlı kadrolar ("Cuma Halı Saha Tayfası").
  * Kemik kadro bir kez kaydedilir; yeni maç açarken takım seçilince herkese davet gider ve ortak sohbet açılır.
  * Takıma yalnızca daha önce birlikte oynadığın oyuncular eklenebilir.
+ *
+ * "Yeni Takım" formu bir Server Action'a (createTeamAction) bağlı ve useActionState ile çalışır:
+ * sunucudaki Zod doğrulaması başarısız olursa hata ilgili alanın altında görünür; yazılanlar state'te durduğu için kaybolmaz.
  */
+const initialFormState: TeamFormState = {};
+
 export function TeamManager({
   viewerId,
   teams,
@@ -29,32 +35,22 @@ export function TeamManager({
   const [name, setName] = useState("");
   const [sport, setSport] = useState<Sport>("futbol");
   const [selected, setSelected] = useState<string[]>([]);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [formState, formAction, saving] = useActionState(createTeamAction, initialFormState);
   const [pending, startTransition] = useTransition();
+  const fieldError = (field: string) => formState.fields?.[field]?.[0];
+
+  // Kayıt başarılıysa formu kapat ve temizle (liste, action'daki revalidatePath ile sunucudan yenilenir)
+  useEffect(() => {
+    if (!formState.savedAt) return;
+    setCreating(false);
+    setName("");
+    setSelected([]);
+  }, [formState.savedAt]);
 
   const toggle = (id: string) =>
     setSelected((s) =>
       s.includes(id) ? s.filter((x) => x !== id) : [...s, id],
     );
-
-  const create = () =>
-    startTransition(async () => {
-      setErrors([]);
-      const res = await fetch("/api/teams", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, sport, memberIds: selected }),
-      });
-      if (res.status === 201) {
-        setCreating(false);
-        setName("");
-        setSelected([]);
-        router.refresh();
-      } else {
-        const body = await res.json().catch(() => ({}));
-        setErrors(body.errors ?? ["Takım kaydedilemedi."]);
-      }
-    });
 
   const remove = (id: string) =>
     startTransition(async () => {
@@ -134,18 +130,35 @@ export function TeamManager({
           <UsersRound size={16} /> Yeni Takım Kaydet
         </button>
       ) : (
-        <section
+        <form
+          action={formAction}
           data-sport={sport}
           className="mt-4 space-y-4 rounded-2xl border border-primary/40 bg-surface p-4"
         >
+          {/* Düğmelerle seçilen branş ve oyuncular forma gizli alanlar olarak eklenir */}
+          <input type="hidden" name="sport" value={sport} />
+          {selected.map((id) => (
+            <input key={id} type="hidden" name="memberIds" value={id} />
+          ))}
           <h2 className="font-bold">Yeni Takım</h2>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={40}
-            placeholder="Örn: Cuma Halı Saha Tayfası"
-            className="w-full rounded-xl border border-line bg-bg px-3 py-2.5 text-sm outline-none focus:border-primary"
-          />
+          <div>
+            <input
+              name="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={40}
+              aria-label="Takım adı"
+              aria-invalid={Boolean(fieldError("name"))}
+              placeholder="Örn: Cuma Halı Saha Tayfası"
+              className={cn(
+                "w-full rounded-xl border bg-bg px-3 py-2.5 text-sm outline-none focus:border-primary",
+                fieldError("name") ? "border-danger" : "border-line",
+              )}
+            />
+            {fieldError("name") && (
+              <p className="mt-1 text-xs font-semibold text-danger">{fieldError("name")}</p>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(SPORT_LABELS) as Sport[]).map((s) => (
               <button
@@ -208,11 +221,15 @@ export function TeamManager({
               </ul>
             )}
           </div>
-          {errors.map((e) => (
-            <p key={e} className="text-xs font-semibold text-danger">
-              {e}
-            </p>
-          ))}
+          {fieldError("memberIds") && (
+            <p className="text-xs font-semibold text-danger">{fieldError("memberIds")}</p>
+          )}
+          {fieldError("sport") && (
+            <p className="text-xs font-semibold text-danger">{fieldError("sport")}</p>
+          )}
+          {formState.error && (
+            <p className="text-xs font-semibold text-danger">{formState.error}</p>
+          )}
           <div className="flex gap-2">
             {teams.length > 0 && (
               <button
@@ -224,17 +241,14 @@ export function TeamManager({
               </button>
             )}
             <button
-              type="button"
-              disabled={
-                pending || name.trim().length < 2 || selected.length === 0
-              }
-              onClick={create}
+              type="submit"
+              disabled={saving}
               className="flex-1 rounded-xl bg-primary py-2.5 text-sm font-semibold text-on-primary disabled:opacity-40"
             >
-              {pending ? "Kaydediliyor..." : "Takımı Kaydet"}
+              {saving ? "Kaydediliyor..." : "Takımı Kaydet"}
             </button>
           </div>
-        </section>
+        </form>
       )}
     </div>
   );

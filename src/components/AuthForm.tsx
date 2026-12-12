@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Sparkles } from "lucide-react";
 import { AuthShell } from "./AuthShell";
+import { errorMessages } from "@/lib/api-errors";
 
 const input =
   "w-full rounded-xl border border-line bg-surface px-4 py-3.5 text-sm text-fg outline-none placeholder:text-muted focus:border-primary";
@@ -35,7 +36,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         return;
       }
       const data = await res.json().catch(() => ({}));
-      setErrors(data.errors ?? [data.error ?? "Bir şeyler ters gitti, tekrar dene."]);
+      setErrors(errorMessages(data, "Bir şeyler ters gitti, tekrar dene."));
     });
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {

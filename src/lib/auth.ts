@@ -5,6 +5,7 @@ import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "no
 import { promisify } from "node:util";
 import { getDb } from "./db";
 import { logEvent } from "./matches";
+import { RegisterSchema, parseInput, type ParseResult } from "./schemas";
 
 /*
  * Kimlik doğrulama (kayıt, giriş, oturum).
@@ -109,18 +110,17 @@ function initialsOf(name: string) {
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-export function validateRegistration(body: unknown): { ok: true; name: string; email: string; password: string } | { ok: false; errors: string[] } {
-  const b = (body ?? {}) as Record<string, unknown>;
-  const name = typeof b.name === "string" ? b.name.trim().replace(/\s+/g, " ") : "";
-  const email = typeof b.email === "string" ? normalizeEmail(b.email) : "";
-  const password = typeof b.password === "string" ? b.password : "";
-  const errors: string[] = [];
-  if (name.length < 2 || name.length > 40) errors.push("Ad Soyad 2–40 karakter olmalı.");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) errors.push("Geçerli bir e-posta adresi gir.");
-  if (password.length < 8 || password.length > 72) errors.push("Şifre en az 8 karakter olmalı.");
-  // Google Play UGC politikası: kullanım koşulları içerik üretmeden önce kabul edilmeli (src/lib/safety.ts)
-  if (b.acceptTerms !== true) errors.push("Kayıt olmak için Kullanım Koşulları'nı kabul etmelisin.");
-  return errors.length ? { ok: false, errors } : { ok: true, name, email, password };
+/**
+ * Kayıt formunu Zod şemasıyla doğrular (src/lib/schemas.ts → RegisterSchema): ad 2–40, e-posta küçük harfe çevrilir,
+ * şifre 8–72, Kullanım Koşulları açıkça kabul edilmeli (Google Play kullanıcı içeriği politikası, src/lib/safety.ts).
+ */
+export function validateRegistration(
+  body: unknown,
+): { ok: true; name: string; email: string; password: string } | Extract<ParseResult<unknown>, { ok: false }> {
+  const result = parseInput(RegisterSchema, body);
+  if (!result.ok) return result;
+  const { name, email, password } = result.value;
+  return { ok: true, name, email, password };
 }
 
 /** Yeni oyuncu oluşturur (Kullanım Koşulları kabul edilmiş olarak; onay validateRegistration'da zorunlu). E-posta kullanılıyorsa null döner (API 409 Conflict verir). */
