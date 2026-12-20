@@ -55,7 +55,7 @@ Tarayıcıda `http://localhost:3000` adresini açın. Arayüz responsive: telefo
 npm test
 ```
 
-138 otomatik test (`tests/` klasörü):
+146 otomatik test (`tests/` klasörü):
 
 | Dosya | Ne test ediliyor |
 |---|---|
@@ -63,6 +63,7 @@ npm test
 | `database.test.ts`, `features.test.ts` | Bellekte çalışan gerçek PostgreSQL (PGlite) üzerinde senaryolar: kontenjan, değerlendirme yetkisi (403/409), S.O.S, işlem (transaction) geri alma, takım sohbeti yetkisi ve okunmamış sayısı, onaylı katılım (istek, onay, ret, kadrodan çıkarma), giriş deneme sınırı (429), hesap silme, oylardan şehir sıralaması, yanlış branş övgüsünün reddi, Maç Geçmişi, takımlar ve takımla davet |
 | `schemas.test.ts` | Zod şemaları: alan alan hata gruplama, takım üyelerinin tekilleştirilmesi, birden çok alana bakan maç kuralları, metin gelen sayıların çevrilmesi, değerlendirme ve bildirim gövdeleri; tek biçimli hata yanıtı (bozuk JSON, nesne olmayan gövde, `{ error, fields }`), Türkçe varsayılan mesajlar |
 | `migrations.test.ts` | Prisma migration'ları boş veritabanına uygulanır: 20 tablo, ikinci çalıştırmada değişiklik yok, varsayılan rol, aynı XP kazancının iki kez yazılamaması, CHECK kuralları, rozet seed'i, bağlantı adresi dönüşümü ve SSL ayarı, ER diyagramı |
+| `roles.test.ts` | Roller: girişsiz `401`, oyuncuya `403`, yöneticiye izin (API ve Server Action yardımcıları), demo hesaplarının kurulması ve tekrar çalıştırmada değişmemesi, yönetici e-posta listesiyle rol verme, kazanılmış rozetin silinememesi |
 
 GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i otomatik çalıştırır (`.github/workflows/ci.yml`). Yukarıdaki rozet son durumu gösterir.
 
@@ -90,7 +91,8 @@ GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i 
 | `/mac/[id]/degerlendir` | Takımı Değerlendir: Geldi/Gelmedi, geç kaldı, övgü, MVP | SSR + CSR |
 | `/sos` | S.O.S çağrısı başlatma | SSR + CSR |
 | `/bildirimler` | S.O.S çağrıları, katılma istekleri ve sonuçları, okunmamış mesajlar, değerlendirme hatırlatması, övgüler, MVP | **SSR** |
-| `/panel` | Kullanıcı davranışı dashboard'u (`user_events`) ve oyunlaştırma ölçütleri | **SSR** |
+| `/yonetim` | Yönetim: rozet ekleme, hedef değiştirme, pasifleştirme ve silme (yalnızca yönetici; oyuncu `404` görür) | **SSR** + form istemcide |
+| `/panel` | Kullanıcı davranışı dashboard'u (`user_events`) ve oyunlaştırma ölçütleri (yalnızca yönetici) | **SSR** |
 | `/demo` | Rehberli oyunlaştırma demo turu (9 adım, demo verisini sıfırlar) | SSR + rehber kartı istemcide |
 | `/gizlilik` | Gizlilik Politikası (Google Play mağaza girişi için) | Statik (SSG), giriş gerektirmez |
 | `/hesap-sil` | Hesabı silme adımları ve silinen/anonim kalan veriler (Google Play hesap silme bağlantısı) | Statik (SSG), giriş gerektirmez |
@@ -98,6 +100,42 @@ GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i 
 | `/kosullar` | Kullanım Koşulları: yasak davranışlar, bildirme, engelleme (Google Play kullanıcı içeriği politikası; kayıtta onay zorunlu) | Statik (SSG), giriş gerektirmez |
 
 Uygulamadaki tüm sayılar veritabanından hesaplanır. Kodda tutulan tek veri saha kataloğudur (`src/lib/venues.ts`): sahalar nadiren değişir ve sayfaları build anında üretilir. Boş bir veritabanında ekranlar anlamlı görünsün diye ilk açılışta örnek oyuncular, son 8 haftanın maçları ve oyları eklenir (`src/lib/db/seed*.ts`); sayılar bu oylardan, uygulamanın kendi kurallarıyla hesaplanır.
+
+## Kimlik doğrulama: kendi oturum katmanımız, neden
+
+Ders üç yolu da kabul ediyor (Auth.js, Better Auth, kendi oturum katmanı). Qadro **kendi oturum katmanını** kullanıyor.
+
+**Neden:**
+
+| Gerekçe | Açıklama |
+|---|---|
+| Zaten çalışıyordu | Kayıt, giriş, çıkış, şifre değiştirme ve hesap silme Ekim'den beri canlıda. Auth.js'e geçmek tüm kullanıcıların oturumunu kapatırdı |
+| Oturum veritabanında | `sessions` tablosu oturum anahtarının yalnızca özetini tutar. Şifre değişince diğer cihazlardaki oturumlar tek sorguyla kapatılır; JWT ile bu yapılamaz |
+| Kurallar bizim | Giriş deneme sınırı (`429`), hesap silmede anonimleştirme ve demo hesabı kısıtları tek yerde, test edilebilir hâlde |
+| Ders konusu | scrypt, `timingSafeEqual`, HttpOnly çerez ve DAL'ı kendimiz yazdığımız için kod incelemesinde her satırı açıklayabiliyoruz |
+
+Bedeli: Google/GitHub ile giriş yok ve güvenlik hatalarının sorumluluğu bizde. Bu yüzden kuralların her biri testli (`tests/database.test.ts`, `tests/roles.test.ts`).
+
+**Katmanlar:**
+
+| Katman | Dosya | Görevi |
+|---|---|---|
+| Şifre | `src/lib/password.ts` | scrypt + rastgele tuz, `timingSafeEqual` ile karşılaştırma |
+| Oturum ve DAL | `src/lib/auth.ts` | Çerezdeki anahtarın özetini `sessions` tablosunda arar; oyuncuyu ve **rolünü veritabanındaki kayıttan** okur (çereze rol yazılmaz) |
+| Yetki | `src/lib/session.ts` | `requireViewer` / `requireAdmin` (sayfalar), `requireApiRole` (Route Handler: `401` / `403`), `requireActionRole` (Server Action) |
+| Ön kontrol | `src/middleware.ts` | Yalnızca iyimser yönlendirme; asıl karar her uçta yeniden verilir |
+
+**Roller:** `players.role` sütunu `PLAYER` (varsayılan) veya `ADMIN`. Yönetici `/yonetim` ve `/panel` sayfalarını görür, rozet API'sinde (`POST/PATCH/DELETE /api/badges`) yazma yetkisi vardır. Oyuncu bu sayfalarda `404`, API'de `403` alır; giriş yapmamış ziyaretçi `401`.
+
+**Demo hesapları:** Şifreler koda yazılmaz; ortam değişkenlerinden okunur ve her seed'de (tekrar çalıştırılınca değişmeden) kurulur. Giriş bilgileri hocaya ayrıca iletilir.
+
+| Değişken | Hesap |
+|---|---|
+| `QADRO_DEMO_PLAYER_EMAIL`, `QADRO_DEMO_PLAYER_PASSWORD` | Oyuncu (Figma'daki örnek oyuncu Atahan) |
+| `QADRO_DEMO_ADMIN_EMAIL`, `QADRO_DEMO_ADMIN_PASSWORD` | Yönetici ("Demo Yönetici") |
+| `QADRO_ADMIN_EMAILS` (isteğe bağlı, virgülle) | Bu e-postalarla kayıtlı hesaplar yönetici yapılır |
+
+Demo hesaplarında ad, şifre değiştirme ve hesap silme kapalıdır (`403`), böylece ortak kullanılan hesap bozulmaz. Giriş ekranındaki "Demo hesabıyla dene" düğmesi şifresiz olarak demo oyuncusuyla açar.
 
 ## Klasör yapısı
 
@@ -119,11 +157,14 @@ src/
 │   ├── saha/[id]/       # Saha Konumu (harita)
 │   ├── hosgeldin/       # Tanıtım ekranları
 │   ├── giris/           # Giriş ekranı
+│   ├── yonetim/         # Yönetim sayfası ve Server Action'ları (yalnızca yönetici)
 │   └── globals.css      # Tasarım token'ları: renkler, açık/koyu tema
 ├── components/          # Tekrar kullanılan bileşenler
 │   └── map/             # Harita (yalnızca tarayıcıda yüklenir)
 └── lib/
     ├── types.ts         # Veri tipleri
+    ├── auth.ts, password.ts, session.ts  # Oturum (DAL), şifre özetleme, rol kontrolü
+    ├── badge-admin.ts   # Rozet ekleme / güncelleme / silme
     ├── db/              # Veritabanı bağlantısı, migration çalıştırıcı (PGlite) ve örnek veri
     ├── matches.ts       # Maç sorguları (listele, oluştur, katıl, ayrıl)
     ├── requests.ts      # Onaylı katılım: istek, onay/ret, kadrodan çıkarma
@@ -185,6 +226,7 @@ Arayüz, Melih Atahan Akgün'ün Figma tasarımlarından birebir koda aktarıld�
 - [x] Gerçek takım sohbeti, gerçek bildirimler, oylardan şehir sıralaması ve radar grafiği
 - [x] Onaylı katılım (İstekleri Yönet, Onaylanan Kadro), Filtreler, Ayarlar, herkese açık profil ve Başarını Paylaş
 - [x] Sağlamlık: işlem (transaction) ve satır kilidiyle kontenjan, giriş deneme sınırı (429), zamanında gelme XP'si
+- [x] Roller (oyuncu / yönetici), yönetim sayfası, rozet API'si ve demo hesapları
 - [ ] Çevrimdışı çalışma (service worker)
 - [ ] Gerçek zamanlı sohbet (şimdilik 4 saniyede bir yeni mesaj sorgusu)
 - [ ] Anlık bildirim (Web Push)

@@ -263,6 +263,9 @@ Eskiden şema `src/lib/db/schema.ts` içinde tek bir SQL metniydi ve her soğuk 
 | `GET /api/teams` · `POST /api/teams` | Üyesi olduğun takımlar · takım kaydet `{ name, sport, memberIds }` (aynı iş formda Server Action ile de yapılır) | `200` · `201` · `400` doğrulama hatası / birlikte oynamadığın oyuncu · `401` |
 | `DELETE /api/teams/[id]` | Takımı siler (yalnızca kurucu) | `204` · `403` · `404` |
 | `GET /api/season` | İçinde bulunulan sezonun XP sıralaması | `200` |
+| `GET /api/badges` | Rozet listesi (oyuncu aktifleri, yönetici hepsini görür) | `200` · `401` |
+| `POST /api/badges` | Rozet ekler (yalnızca yönetici) | `201` + `Location` · `400` · `401` · `403` · `409` kimlik kullanılıyor |
+| `PATCH /api/badges/[id]` · `DELETE /api/badges/[id]` | Rozeti günceller · siler (kazanılmış rozet silinmez, pasifleştirilir) | `200` · `204` · `400` · `401` · `403` · `404` · `409` |
 | `POST /api/demo/start` | Demo maçlarını yeniden kurar, demo oyuncusu olarak oturum açar | `201` + `Set-Cookie` |
 | `GET /api/health` | Uygulama ve veritabanı durumu (`postgres` = Supabase, `pglite` = gömülü) | `200` · `503` veritabanına ulaşılamıyor |
 
@@ -347,6 +350,33 @@ Tarayıcı                                   Sunucu
 | Süresi dolan oturumlar her yeni girişte silinir | Tablo şişmez |
 
 **Demo hesabı:** Giriş ekranındaki "Demo hesabıyla dene" düğmesi, Figma tasarımındaki örnek oyuncu (Atahan) olarak giriş yapar. Hoca ve ekip kayıt olmadan uygulamayı deneyebilir.
+
+### Roller ve yetki (Aralık 2026)
+
+Ara kontrol için en az iki rol istendi. `players.role` sütunu (`PLAYER` / `ADMIN`) migration ile zaten vardı; bu sürümde kullanılmaya başlandı.
+
+```
+İstek ──► middleware (iyimser: çerez yoksa /hosgeldin)
+            │
+            ▼
+   Sayfa / Route Handler / Server Action
+            │  getViewer(): çerez → sessions → players (rol buradan)
+            ▼
+   requireAdmin()        → oyuncuya 404 (sayfanın varlığı da gizli)
+   requireApiRole("ADMIN")   → 401 giriş yok · 403 rol yetmiyor
+   requireActionRole("ADMIN")→ formda "Bu işlem için yetkin yok."
+```
+
+| Karar | Neden |
+|---|---|
+| Rol çerezde değil, her istekte veritabanından okunur | Bir hesabın rolü geri alınırsa hemen geçerli olur; çerezle oynanarak rol yükseltilemez |
+| Middleware'e güvenilmez, her uç kendi kontrolünü yapar | Server Action ve API dışarıdan doğrudan çağrılabilir |
+| Yönetici sayfası oyuncuya `404` döner | Yönetim adresinin varlığı da açığa çıkmaz |
+| Demo hesapları ortam değişkenlerinden kurulur | Şifre koda ve depoya yazılmaz; seed tekrar çalışınca hesap değişmez |
+| Demo kısıtları e-postaya değil hesap kimliğine bağlı (`src/lib/demo-ids.ts`) | Demo hesabına e-posta verilince bile ad/şifre değiştirme ve silme kapalı kalır |
+| Kazanılmış rozet silinemez (`409`), pasifleştirilir | Oyuncuların kazandığı rozet geçmişi bozulmaz |
+
+**Yönetim sayfası (`/yonetim`):** Rozetleri listeler; hedefi satır içinde değiştirme, pasifleştirme, silme ve yeni rozet formu vardır. Form Server Action + `useActionState` ile çalışır; hata olursa yazılanlar korunur ve alan alan Zod mesajı gösterilir.
 
 ### Dashboard: kullanıcı davranışı takibi (`/panel`)
 
