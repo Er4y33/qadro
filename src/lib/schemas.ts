@@ -171,6 +171,46 @@ export const ReportSchema = z
 
 export const SharePathSchema = z.object({ path: z.string().startsWith("/").transform((p) => p.slice(0, 100)) });
 
+// ── Yönetim: rozet tanımları ────────────────────────────────────────────
+export const BADGE_STATS = [
+  "matchesPlayed",
+  "onTimeStreak",
+  "sosAnswered",
+  "ratingsGiven",
+  "matchesOrganized",
+  "venuesVisited",
+  "sportsPlayed",
+  "mvpAwards",
+] as const;
+export const BADGE_ICONS = ["Flag", "ShieldCheck", "LifeBuoy", "Handshake", "ClipboardList", "Compass", "Shapes", "Trophy"] as const;
+export const HEXAD_TYPES = ["Achiever", "Socialiser", "Philanthropist", "Free Spirit", "Player"] as const;
+
+const badgeFields = {
+  name: z.string("Rozet adı 2–40 karakter olmalı.").trim().min(2, "Rozet adı 2–40 karakter olmalı.").max(40, "Rozet adı 2–40 karakter olmalı."),
+  description: z.string("Açıklama 3–120 karakter olmalı.").trim().min(3, "Açıklama 3–120 karakter olmalı.").max(120, "Açıklama 3–120 karakter olmalı."),
+  icon: z.enum(BADGE_ICONS, "Listeden bir simge seç."),
+  hexad: z.enum(HEXAD_TYPES, "Listeden bir oyuncu tipi seç."),
+  stat: z.enum(BADGE_STATS, "Listeden bir koşul seç."),
+  // Formdan metin gelir: "5" → 5
+  target: z.coerce.number("Hedef bir sayı olmalı.").int("Hedef tam sayı olmalı.").min(1, "Hedef en az 1 olmalı.").max(1000, "Hedef en fazla 1000 olabilir."),
+  active: z.boolean().default(true),
+};
+
+/** Yeni rozet: kimlik adres dostu olmalı (küçük harf, rakam, tire), ör. "ilk-yardim" */
+export const BadgeCreateSchema = z.object({
+  id: z
+    .string("Kimlik 3–40 karakter: küçük harf, rakam ve tire.")
+    .trim()
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Kimlik 3–40 karakter: küçük harf, rakam ve tire.")
+    .min(3, "Kimlik 3–40 karakter: küçük harf, rakam ve tire.")
+    .max(40, "Kimlik 3–40 karakter: küçük harf, rakam ve tire."),
+  ...badgeFields,
+});
+/** Güncelleme: kimlik değişmez, diğer alanlar isteğe bağlı (yalnızca gönderilenler değişir; varsayılan yok) */
+export const BadgeUpdateSchema = z.object({ ...badgeFields, active: z.boolean() }).partial();
+export type BadgeCreateInput = z.infer<typeof BadgeCreateSchema>;
+export type BadgeUpdateInput = z.infer<typeof BadgeUpdateSchema>;
+
 // ── Yardımcı ────────────────────────────────────────────────────────────
 export type ParseResult<T> =
   | { ok: true; value: T }

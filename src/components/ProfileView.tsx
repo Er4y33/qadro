@@ -31,7 +31,18 @@ const dateFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", 
  * - /oyuncu/[id] (own = false): herkese açık profil ("Qadro Profilin"); paylaşılabilir, kişisel düğmeler yok.
  *   actions: giriş yapmış oyuncu başkasına bakıyorsa sağ üstte bildir/engelle menüsü (PlayerSafetyMenu).
  */
-export function ProfileView({ profile, own, actions }: { profile: Profile; own: boolean; actions?: React.ReactNode }) {
+export function ProfileView({
+  profile,
+  own,
+  actions,
+  isAdmin = false,
+}: {
+  profile: Profile;
+  own: boolean;
+  actions?: React.ReactNode;
+  /** Yalnızca yöneticiye "Yönetim" bağlantısı görünür (sayfanın kendisi de sunucuda rol kontrolü yapar) */
+  isAdmin?: boolean;
+}) {
   const { level, current, needed } = levelFromXp(profile.totalXp);
   const badges = evaluateBadges(profile.stats);
   const earned = badges.filter((b) => b.earned);
@@ -150,13 +161,14 @@ export function ProfileView({ profile, own, actions }: { profile: Profile; own: 
             </Link>
           )}
 
-          {own && (
+          {own && isAdmin && (
             <Link
-              href="/panel"
+              href="/yonetim"
               className="relative mt-3 flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3"
             >
               <BarChart3 size={20} className="text-primary" />
-              <span className="flex-1 text-sm font-semibold">Kullanıcı Davranışı Paneli</span>
+              <span className="flex-1 text-sm font-semibold">Yönetim</span>
+              <span className="text-xs text-muted">Rozetler · Davranış paneli</span>
               <ChevronRight size={16} className="text-muted" />
             </Link>
           )}

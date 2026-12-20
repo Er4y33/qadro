@@ -6,6 +6,7 @@ import { requireViewer } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
-  const profile = await getProfile(await requireViewer());
-  return <ProfileView profile={profile} own />;
+  const viewer = await requireViewer();
+  const profile = await getProfile(viewer);
+  return <ProfileView profile={profile} own isAdmin={viewer.role === "ADMIN"} />;
 }

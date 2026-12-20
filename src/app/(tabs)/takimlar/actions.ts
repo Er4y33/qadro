@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getViewer } from "@/lib/auth";
+import { requireActionRole } from "@/lib/session";
 import { TeamSchema, parseInput } from "@/lib/schemas";
 import { createTeam } from "@/lib/teams";
 
@@ -24,8 +24,9 @@ export type TeamFormState = {
 };
 
 export async function createTeamAction(_previous: TeamFormState, formData: FormData): Promise<TeamFormState> {
-  const viewer = await getViewer();
-  if (!viewer) return { error: "Bu işlem için giriş yapmalısın." };
+  const auth = await requireActionRole(); // giriş yeterli (rol şartı yok)
+  if ("error" in auth) return { error: auth.error };
+  const { viewer } = auth;
 
   // FormData'daki her değer metindir; seçilen oyuncular aynı adla (memberIds) birden çok kez gelir
   const parsed = parseInput(TeamSchema, {

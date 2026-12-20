@@ -1,9 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { createHash, randomBytes } from "node:crypto";
 import { getDb } from "./db";
+import { hashPassword, verifyPassword } from "./password";
+import { DEMO_IDS } from "./demo-ids";
 import { logEvent } from "./matches";
 import { RegisterSchema, parseInput, type ParseResult } from "./schemas";
 
@@ -18,26 +19,13 @@ import { RegisterSchema, parseInput, type ParseResult } from "./schemas";
  * 4. Çerez yoksa ya da geçersizse korunan API'ler 401 Unauthorized döner.
  */
 
-const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
-
 export const SESSION_COOKIE = "qadro_session";
 const SESSION_DAYS = 30;
 
 /* ───────────── Şifre ───────────── */
 
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  const hash = await scrypt(password, salt, 64);
-  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
-}
-
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [algo, saltHex, hashHex] = stored.split("$");
-  if (algo !== "scrypt" || !saltHex || !hashHex) return false;
-  const expected = Buffer.from(hashHex, "hex");
-  const actual = await scrypt(password, Buffer.from(saltHex, "hex"), expected.length);
-  return timingSafeEqual(actual, expected); // Sabit sürede karşılaştırma: zamanlama saldırısını önler
-}
+// scrypt + tuz + timingSafeEqual: src/lib/password.ts (örnek veri betiği de kullanabilsin diye ayrı dosyada)
+export { hashPassword, verifyPassword };
 
 /* ───────────── Oturum ───────────── */
 
@@ -71,8 +59,12 @@ export async function endSession() {
   jar.delete(SESSION_COOKIE);
 }
 
+/** Rol: oyuncu ya da yönetici. Her istekte veritabanındaki kayıttan okunur (çerezde rol yok). */
+export type Role = "PLAYER" | "ADMIN";
+
 export interface Viewer {
   id: string;
+  role: Role;
   name: string;
   initials: string;
   color: string;
@@ -90,7 +82,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!token) return null;
   const db = await getDb();
   const [row] = await db.query<Viewer>(
-    `SELECT p.id, p.name, p.initials, p.color, p.level, p.rating, p.email
+    `SELECT p.id, p.role::text AS role, p.name, p.initials, p.color, p.level, p.rating, p.email
      FROM sessions s JOIN players p ON p.id = s.player_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [sha256(token)],
@@ -184,8 +176,11 @@ export async function authenticate(email: string, password: string): Promise<str
 
 export type AccountResult = { ok: true } | { ok: false; status: 400 | 401 | 403; error: string };
 
-/** Demo hesabının (e-postasız örnek oyuncu) adı, şifresi ve varlığı herkes için ortak; değiştirilemez. */
-const isDemo = (viewer: Viewer) => !viewer.email;
+/**
+ * Demo hesaplarının (e-postasız örnek oyuncular ve demo kimlikleri) adı, şifresi ve varlığı herkes için ortak; değiştirilemez.
+ * Demo hesaplarına giriş bilgisi verilse de (src/lib/db/accounts.ts) kısıtlar kimliğe göre sürer.
+ */
+const isDemo = (viewer: Viewer) => !viewer.email || DEMO_IDS.has(viewer.id);
 
 export async function updateName(viewer: Viewer, raw: unknown): Promise<AccountResult> {
   if (isDemo(viewer)) return { ok: false, status: 403, error: "Demo hesabının adı değiştirilemez. Kendi hesabını aç." };
