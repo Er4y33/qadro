@@ -1,7 +1,8 @@
 import "server-only";
 import { getDb } from "./db";
 import { getVenue } from "./venues";
-import { capacityFor, isSport } from "./sports";
+import { capacityFor } from "./sports";
+import { CreateMatchSchema, parseInput, type ParseResult } from "./schemas";
 import type { LineupSlot, Match, Player, Sport } from "./types";
 
 /*
@@ -159,54 +160,12 @@ export interface CreateMatchInput {
   note: string;
 }
 
-/** İstek gövdesini doğrular. Hata varsa Türkçe mesaj listesi döner (API bunu 400 ile iletir). */
-export function validateCreateMatch(body: unknown): { ok: true; value: CreateMatchInput } | { ok: false; errors: string[] } {
-  const b = (body ?? {}) as Record<string, unknown>;
-  const errors: string[] = [];
-
-  const title = typeof b.title === "string" ? b.title.trim() : "";
-  if (title.length < 3 || title.length > 60) errors.push("Başlık 3–60 karakter olmalı.");
-
-  const sport = b.sport;
-  if (!isSport(sport)) errors.push("Geçersiz branş.");
-
-  const format = typeof b.format === "string" ? b.format : "";
-  if (isSport(sport) && !capacityFor(sport, format)) errors.push("Bu branş için geçersiz format.");
-
-  const venueId = typeof b.venueId === "string" ? b.venueId : "";
-  const venue = getVenue(venueId);
-  if (!venue) errors.push("Saha bulunamadı.");
-  else if (isSport(sport) && !venue.sports.includes(sport)) errors.push("Bu sahada seçilen branş oynanamıyor.");
-
-  const startsAt = typeof b.startsAt === "string" ? new Date(b.startsAt) : new Date(NaN);
-  if (Number.isNaN(startsAt.getTime())) errors.push("Geçersiz tarih.");
-  else if (startsAt.getTime() < Date.now() - 5 * 60_000) errors.push("Geçmiş bir saate maç oluşturulamaz.");
-
-  const price = Number(b.price);
-  if (!Number.isInteger(price) || price < 0 || price > 10_000) errors.push("Ücret 0–10.000 ₺ arasında olmalı.");
-
-  const minLevel = Number(b.minLevel);
-  if (!Number.isInteger(minLevel) || minLevel < 1 || minLevel > 100) errors.push("Minimum seviye 1–100 arasında olmalı.");
-
-  const note = typeof b.note === "string" ? b.note.trim() : "";
-  if (note.length > 300) errors.push("Not en fazla 300 karakter olabilir.");
-
-  if (errors.length > 0) return { ok: false, errors };
-  return {
-    ok: true,
-    value: {
-      title,
-      sport: sport as Sport,
-      format,
-      venueId,
-      startsAt: startsAt.toISOString(),
-      price,
-      minLevel,
-      isPublic: b.isPublic !== false,
-      requiresApproval: b.requiresApproval === true,
-      note,
-    },
-  };
+/**
+ * İstek gövdesini Zod şemasıyla doğrular (src/lib/schemas.ts → CreateMatchSchema).
+ * Hata varsa Türkçe mesaj listesi ve alan alan mesajlar döner; API bunu 400 ile iletir.
+ */
+export function validateCreateMatch(body: unknown): ParseResult<CreateMatchInput> {
+  return parseInput(CreateMatchSchema, body);
 }
 
 /** "Cumartesi Akşamı Tenis" → "cumartesi-aksami-tenis-x7k2" */

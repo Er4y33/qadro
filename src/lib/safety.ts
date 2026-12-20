@@ -2,6 +2,7 @@ import "server-only";
 import { getDb } from "./db";
 import { logEvent } from "./matches";
 import { REPORT_REASONS, type ReportReason } from "./report-reasons";
+import { MAX_REPORT_NOTE } from "./schemas";
 
 /*
  * Kullanıcı içeriği güvenliği: Kullanım Koşulları onayı, bildirme ve engelleme.
@@ -20,7 +21,7 @@ export { REPORT_REASONS, type ReportReason };
 
 /** Bu kadar farklı oyuncudan bildirim alan oyuncunun mesajları otomatik gizlenir */
 export const AUTO_HIDE_REPORTERS = 3;
-export const MAX_REPORT_NOTE = 300;
+export { MAX_REPORT_NOTE };
 
 /* ───────────── Kullanım Koşulları ───────────── */
 

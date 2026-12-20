@@ -1,10 +1,12 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
-import { promisify } from "node:util";
+import { createHash, randomBytes } from "node:crypto";
 import { getDb } from "./db";
+import { hashPassword, verifyPassword } from "./password";
+import { DEMO_IDS } from "./demo-ids";
 import { logEvent } from "./matches";
+import { RegisterSchema, parseInput, type ParseResult } from "./schemas";
 
 /*
  * Kimlik doğrulama (kayıt, giriş, oturum).
@@ -17,26 +19,13 @@ import { logEvent } from "./matches";
  * 4. Çerez yoksa ya da geçersizse korunan API'ler 401 Unauthorized döner.
  */
 
-const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
-
 export const SESSION_COOKIE = "qadro_session";
 const SESSION_DAYS = 30;
 
 /* ───────────── Şifre ───────────── */
 
-export async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  const hash = await scrypt(password, salt, 64);
-  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
-}
-
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [algo, saltHex, hashHex] = stored.split("$");
-  if (algo !== "scrypt" || !saltHex || !hashHex) return false;
-  const expected = Buffer.from(hashHex, "hex");
-  const actual = await scrypt(password, Buffer.from(saltHex, "hex"), expected.length);
-  return timingSafeEqual(actual, expected); // Sabit sürede karşılaştırma: zamanlama saldırısını önler
-}
+// scrypt + tuz + timingSafeEqual: src/lib/password.ts (örnek veri betiği de kullanabilsin diye ayrı dosyada)
+export { hashPassword, verifyPassword };
 
 /* ───────────── Oturum ───────────── */
 
@@ -70,8 +59,12 @@ export async function endSession() {
   jar.delete(SESSION_COOKIE);
 }
 
+/** Rol: oyuncu ya da yönetici. Her istekte veritabanındaki kayıttan okunur (çerezde rol yok). */
+export type Role = "PLAYER" | "ADMIN";
+
 export interface Viewer {
   id: string;
+  role: Role;
   name: string;
   initials: string;
   color: string;
@@ -89,7 +82,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!token) return null;
   const db = await getDb();
   const [row] = await db.query<Viewer>(
-    `SELECT p.id, p.name, p.initials, p.color, p.level, p.rating, p.email
+    `SELECT p.id, p.role::text AS role, p.name, p.initials, p.color, p.level, p.rating, p.email
      FROM sessions s JOIN players p ON p.id = s.player_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
     [sha256(token)],
@@ -109,18 +102,17 @@ function initialsOf(name: string) {
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
-export function validateRegistration(body: unknown): { ok: true; name: string; email: string; password: string } | { ok: false; errors: string[] } {
-  const b = (body ?? {}) as Record<string, unknown>;
-  const name = typeof b.name === "string" ? b.name.trim().replace(/\s+/g, " ") : "";
-  const email = typeof b.email === "string" ? normalizeEmail(b.email) : "";
-  const password = typeof b.password === "string" ? b.password : "";
-  const errors: string[] = [];
-  if (name.length < 2 || name.length > 40) errors.push("Ad Soyad 2–40 karakter olmalı.");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) errors.push("Geçerli bir e-posta adresi gir.");
-  if (password.length < 8 || password.length > 72) errors.push("Şifre en az 8 karakter olmalı.");
-  // Google Play UGC politikası: kullanım koşulları içerik üretmeden önce kabul edilmeli (src/lib/safety.ts)
-  if (b.acceptTerms !== true) errors.push("Kayıt olmak için Kullanım Koşulları'nı kabul etmelisin.");
-  return errors.length ? { ok: false, errors } : { ok: true, name, email, password };
+/**
+ * Kayıt formunu Zod şemasıyla doğrular (src/lib/schemas.ts → RegisterSchema): ad 2–40, e-posta küçük harfe çevrilir,
+ * şifre 8–72, Kullanım Koşulları açıkça kabul edilmeli (Google Play kullanıcı içeriği politikası, src/lib/safety.ts).
+ */
+export function validateRegistration(
+  body: unknown,
+): { ok: true; name: string; email: string; password: string } | Extract<ParseResult<unknown>, { ok: false }> {
+  const result = parseInput(RegisterSchema, body);
+  if (!result.ok) return result;
+  const { name, email, password } = result.value;
+  return { ok: true, name, email, password };
 }
 
 /** Yeni oyuncu oluşturur (Kullanım Koşulları kabul edilmiş olarak; onay validateRegistration'da zorunlu). E-posta kullanılıyorsa null döner (API 409 Conflict verir). */
@@ -184,8 +176,11 @@ export async function authenticate(email: string, password: string): Promise<str
 
 export type AccountResult = { ok: true } | { ok: false; status: 400 | 401 | 403; error: string };
 
-/** Demo hesabının (e-postasız örnek oyuncu) adı, şifresi ve varlığı herkes için ortak; değiştirilemez. */
-const isDemo = (viewer: Viewer) => !viewer.email;
+/**
+ * Demo hesaplarının (e-postasız örnek oyuncular ve demo kimlikleri) adı, şifresi ve varlığı herkes için ortak; değiştirilemez.
+ * Demo hesaplarına giriş bilgisi verilse de (src/lib/db/accounts.ts) kısıtlar kimliğe göre sürer.
+ */
+const isDemo = (viewer: Viewer) => !viewer.email || DEMO_IDS.has(viewer.id);
 
 export async function updateName(viewer: Viewer, raw: unknown): Promise<AccountResult> {
   if (isDemo(viewer)) return { ok: false, status: 403, error: "Demo hesabının adı değiştirilemez. Kendi hesabını aç." };

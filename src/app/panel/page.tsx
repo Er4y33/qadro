@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Activity, CalendarCheck, Crown, Flame, Handshake, LifeBuoy, Percent, UserX, Users } from "lucide-react";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
 import { getDashboard, getGamificationMetrics } from "@/lib/dashboard";
-import { requireViewer } from "@/lib/session";
+import { requireAdmin } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Kullanıcı Davranışı Paneli | Qadro" };
 
@@ -24,14 +24,14 @@ const timeFmt = new Intl.DateTimeFormat("tr-TR", {
 });
 
 export default async function DashboardPage() {
-  await requireViewer();
+  await requireAdmin(); // Tüm kullanıcıların davranış verisi: yalnızca yönetici (oyuncuya 404)
   const [data, game] = await Promise.all([getDashboard(), getGamificationMetrics()]);
   const maxDaily = Math.max(1, ...data.daily.map((d) => d.events));
   const totalEvents = data.byType.reduce((sum, t) => sum + t.count, 0);
 
   return (
     <main className="flex-1 pb-12 lg:mx-auto lg:w-full lg:max-w-6xl lg:px-6">
-      <ScreenHeader title="Kullanıcı Davranışı" backHref="/profil" />
+      <ScreenHeader title="Kullanıcı Davranışı" backHref="/yonetim" />
 
       <div className="space-y-7 px-5">
         <p className="text-sm text-muted">

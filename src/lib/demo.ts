@@ -18,7 +18,7 @@ import { praisesFor } from "./praise";
  * - "atahan-pazar-maci": Atahan'ın organizatörü olduğu onaylı katılımlı maç ve 3 bekleyen istek → İstekleri Yönet.
  */
 
-export const DEMO_PLAYER_ID = "atahan";
+export { DEMO_PLAYER_ID } from "./demo-ids";
 const HOUR = 3_600_000;
 
 type Lineup = [player: string, position?: string, x?: number, y?: number][];

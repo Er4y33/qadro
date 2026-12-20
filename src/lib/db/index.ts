@@ -1,6 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
-import { SCHEMA_SQL } from "./schema";
+import { applyMigrations } from "./migrations";
 import { seed } from "./seed";
 
 /**
@@ -11,6 +10,7 @@ import { seed } from "./seed";
  *   Veriler proje klasöründeki `.qadro-db/` içinde saklanır (Git'e gönderilmez).
  *
  * Her iki durumda da aynı SQL çalışır; uygulama kodu farkı bilmez.
+ * Tabloların tek kaynağı prisma/migrations klasörüdür (şema: prisma/schema.prisma).
  */
 export type Row = Record<string, unknown>;
 
@@ -126,35 +126,18 @@ async function createDb(): Promise<Db> {
 const globalForDb = globalThis as unknown as { qadroDb?: Promise<Db> };
 
 /**
- * Şema yalnızca DEĞİŞTİYSE uygulanır. SQL metninin özeti schema_meta tablosunda saklanır; aynıysa atlanır.
- * Neden? "ALTER TABLE … ADD COLUMN IF NOT EXISTS" sütun zaten varsa bile tabloyu kısa süre kilitler.
- * Vercel'de her soğuk başlangıçta bunu çalıştırmak hem yavaşlatır hem de başka bir bağlantının kilidini beklerken
- * sayfanın takılmasına yol açabilir. Uygulanırken de 10 saniyelik kilit sınırı vardır: beklemek yerine hata verir,
- * bir sonraki istek yeniden dener.
+ * Şemayı hazırlar.
+ * - PostgreSQL (Supabase): migration'lar dağıtım sırasında Prisma ile uygulanır (scripts/migrate.ts); burada bir şey yapılmaz.
+ *   Eskiden şema her soğuk başlangıçta uygulamadan kontrol ediliyordu; artık değişiklikler yalnızca build'de olur.
+ * - PGlite (yerel/test): prisma/migrations'daki SQL dosyaları sırayla uygulanır.
  */
-async function applySchema(db: Db) {
-  const version = createHash("sha256").update(SCHEMA_SQL).digest("hex").slice(0, 16);
-  await db.exec("CREATE TABLE IF NOT EXISTS schema_meta (key text PRIMARY KEY, value text NOT NULL)");
-  const [row] = await db.query<{ value: string }>("SELECT value FROM schema_meta WHERE key = 'schema'");
-  if (row?.value === version) return;
-  if (db.kind === "postgres") {
-    await db.transaction(async (tx) => {
-      await tx.query("SET LOCAL lock_timeout = '10s'");
-      await tx.query(SCHEMA_SQL);
-    });
-  } else {
-    await db.exec(SCHEMA_SQL);
-  }
-  await db.query(
-    `INSERT INTO schema_meta (key, value) VALUES ('schema', $1)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
-    [version],
-  );
+async function prepareSchema(db: Db) {
+  if (db.kind === "pglite") await applyMigrations(db);
 }
 
 async function init(): Promise<Db> {
   const db = await createDb();
-  await applySchema(db); // Tablolar yoksa ya da şema değiştiyse oluşturur / günceller
+  await prepareSchema(db); // Yerelde tablolar yoksa ya da yeni migration varsa uygular
   await seed(db); // Tablolar boşsa örnek verileri ekler
   return db;
 }

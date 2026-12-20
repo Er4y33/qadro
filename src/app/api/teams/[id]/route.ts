@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiError } from "@/lib/api";
 import { getViewer } from "@/lib/auth";
 import { unauthorized } from "@/lib/session";
 import { deleteTeam } from "@/lib/teams";
@@ -9,6 +10,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (!viewer) return unauthorized();
   const { id } = await params;
   const result = await deleteTeam(id, viewer.id);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return apiError(result.status, result.error);
   return new NextResponse(null, { status: 204 });
 }

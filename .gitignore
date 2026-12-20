@@ -45,3 +45,6 @@ next-env.d.ts
 
 # eski güncelleme paketleri
 *.bundle
+
+# Prisma Client (npm install sırasında `prisma generate` ile üretilir)
+/src/generated/

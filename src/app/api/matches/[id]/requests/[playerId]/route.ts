@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { apiError, parseBody } from "@/lib/api";
+import { DecisionSchema } from "@/lib/schemas";
 import { getViewer } from "@/lib/auth";
 import { decideRequest } from "@/lib/requests";
 import { unauthorized } from "@/lib/session";
@@ -11,8 +13,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
   const { id, playerId } = await params;
-  const body = (await request.json().catch(() => ({}))) as { decision?: unknown };
-  const result = await decideRequest(id, viewer.id, playerId, body.decision);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  const parsed = await parseBody(request, DecisionSchema);
+  if (!parsed.ok) return parsed.response;
+  const result = await decideRequest(id, viewer.id, playerId, parsed.value.decision);
+  if (!result.ok) return apiError(result.status, result.error);
   return NextResponse.json({ ok: true });
 }

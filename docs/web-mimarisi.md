@@ -139,7 +139,7 @@ Kök düzen kullanıcı bilgisini sunucuda okumaz (kenar menüdeki ad istemcide 
 
 ### Testler ve sürekli entegrasyon (CI)
 
-`npm test` 93 testi çalıştırır (Vitest). Oyun kuralları saf fonksiyon olarak yazıldığı için (`src/lib/gamification.ts`) doğrudan test edilir. Veritabanı senaryoları ise bellekte açılan PGlite üzerinde koşar; gerçek veritabanına dokunmaz.
+`npm test` 138 testi çalıştırır (Vitest). Oyun kuralları saf fonksiyon olarak yazıldığı için (`src/lib/gamification.ts`) doğrudan test edilir. Veritabanı senaryoları ise bellekte açılan PGlite üzerinde koşar; gerçek veritabanına dokunmaz.
 
 | Test edilen kural | Neden önemli |
 |---|---|
@@ -196,7 +196,22 @@ git push  ──►  GitHub (Er4y33/qadro)  ──►  Vercel  ──►  canlı
 | Geliştirme (`npm run dev`) | **PGlite**: WebAssembly ile çalışan gömülü PostgreSQL. Veriler `.qadro-db/` klasöründe | Gerekmez |
 | Canlı (Vercel) | **Supabase** (PostgreSQL) | `DATABASE_URL` ya da `POSTGRES_URL` ortam değişkeni |
 
-İkisinde de **aynı SQL** çalışır (`src/lib/db/`). Tablolar ilk istekte oluşturulur, boşsa örnek veri eklenir.
+İkisinde de **aynı SQL** çalışır (`src/lib/db/`). Boşsa örnek veri eklenir.
+
+### Prisma ve migration'lar (Hafta 11)
+
+Şemanın tek kaynağı **Prisma**'dır: modeller `prisma/schema.prisma`'da, her değişiklik `prisma/migrations/` altında sıralı bir SQL dosyasıdır.
+
+| Adım | Ne olur |
+|---|---|
+| Şema değişikliği | `prisma/schema.prisma` düzenlenir → `npm run db:migrate` yeni migration dosyasını üretir |
+| Canlıya çıkış (Vercel) | `npm run build` önce `scripts/migrate.ts` çalıştırır → `prisma migrate deploy` yalnızca uygulanmamış migration'ları uygular. Build bitmeden yeni sürüm yayına çıkmaz |
+| İlk geçiş (baseline) | Canlı veritabanı Prisma'dan önce kurulduğu için ilk build'de `0_init` "uygulanmış" diye işaretlenir (`migrate resolve`); mevcut veriye dokunulmaz |
+| Yerel ve testler (PGlite) | Prisma CLI gömülü veritabanına bağlanamadığı için aynı SQL dosyaları `src/lib/db/migrations.ts` ile sırayla uygulanır |
+| Örnek veri | `prisma/seed.ts` (`npm run db:seed`); uygulama açılırken de aynı seed fonksiyonları çalışır |
+| ER diyagramı | `npm run er` → [docs/er-diyagrami.md](er-diyagrami.md) (şemadan otomatik) |
+
+Eskiden şema `src/lib/db/schema.ts` içinde tek bir SQL metniydi ve her soğuk başlangıçta kontrol ediliyordu. Artık şema değişiklikleri sürümlü, geri izlenebilir ve yalnızca dağıtım sırasında uygulanıyor. Prisma'nın şemada gösteremediği kurallar (CHECK kısıtları, ifade indeksi, RLS) migration SQL'inde durur. Uygulama kodu şimdilik SQL sorgularıyla çalışıyor; veri katmanı sonraki haftalarda Prisma Client'a taşınacak.
 
 | Tablo | İçerik |
 |---|---|
@@ -212,6 +227,8 @@ git push  ──►  GitHub (Er4y33/qadro)  ──►  Vercel  ──►  canlı
 | `teams`, `team_members`, `match_invites` | Takımlar (kayıtlı kadrolar), üyeleri ve takımla gönderilen maç davetleri |
 | `reports`, `blocks` | Oyuncu/mesaj bildirimleri (sebep, açıklama) ve engellemeler; `players.terms_accepted_at` Kullanım Koşulları onayı |
 | `user_events` | Kullanıcı davranışları: `match_created`, `match_joined`, `message_sent`… → **dashboard** |
+| `xp_transactions` | Puan geçmişi: kazanılan her XP bir satır (eylem, miktar, maç, tarih). Aynı kazanç iki kez yazılamaz |
+| `badges`, `user_badges` | Rozet tanımları (istatistik + hedef) ve kazanılan rozetler; `players.role` oyuncu / yönetici rolü |
 
 **Eşzamanlılık:** Son boş yere iki kişi aynı anda tıklarsa ikisi de girmesin diye katılma bir **işlem (transaction)** içinde yapılır ve maç satırı `SELECT … FOR UPDATE` ile kilitlenir (`src/lib/matches.ts → joinMatch`). İkinci istek birincinin bitmesini bekler, güncel kayıt sayısını görür ve `409 Conflict` alır. Maç sonu oyları da tek işlemde kaydedilir: ortada hata olursa hiçbiri kaydedilmez (`src/lib/reviews.ts`). İşlem desteği `src/lib/db/index.ts → transaction()` içinde, iki sürücü için de (PGlite ve postgres.js) aynı arayüzle yazıldı.
 
@@ -234,7 +251,7 @@ git push  ──►  GitHub (Er4y33/qadro)  ──►  Vercel  ──►  canlı
 | `GET /api/notifications` · `POST /api/notifications` | Bildirimler · tümünü okundu işaretle | `200` · `204` · `401` |
 | `POST /api/share` | Paylaşımı olay günlüğüne yazar | `204` |
 | `POST /api/auth/register` | Kayıt olur, oturum açar; `acceptTerms: true` zorunlu | `201` + `Set-Cookie` · `400` (koşullar kabul edilmedi dahil) · `409` e-posta kayıtlı |
-| `POST /api/auth/login` | Giriş yapar | `200` + `Set-Cookie` · `401` e-posta ya da şifre hatalı · `429 Too Many Requests` + `Retry-After` |
+| `POST /api/auth/login` | Giriş yapar | `200` + `Set-Cookie` · `400` e-posta ya da şifre boş · `401` e-posta ya da şifre hatalı · `429 Too Many Requests` + `Retry-After` |
 | `POST /api/auth/logout` | Çıkış yapar | `204` |
 | `GET /api/auth/me` | Giriş yapan oyuncu | `200` · `401` |
 | `PATCH /api/auth/me` · `DELETE /api/auth/me` | Ad değiştirir · hesabı siler (anonimleştirir) | `200` / `204` · `400` · `401` · `403` demo hesabı |
@@ -243,9 +260,12 @@ git push  ──►  GitHub (Er4y33/qadro)  ──►  Vercel  ──►  canlı
 | `GET /api/sos` | Giriş yapan oyuncuya açık S.O.S çağrıları | `200` · `401` |
 | `POST /api/sos` | S.O.S çağrısı başlatır `{ matchId, position }` | `201` · `400` · `401` · `403` kadroda değilsin · `404` · `409` kadro tam / açık çağrı var |
 | `POST /api/sos/[id]/answer` | Çağrıyı kabul eder, kadroya katılır | `201` · `401` · `403` organizatör seni engelledi · `404` · `409` başkası yanıtladı / maç doldu |
-| `GET /api/teams` · `POST /api/teams` | Üyesi olduğun takımlar · takım kaydet `{ name, sport, memberIds }` | `200` · `201` · `400` birlikte oynamadığın oyuncu · `401` |
+| `GET /api/teams` · `POST /api/teams` | Üyesi olduğun takımlar · takım kaydet `{ name, sport, memberIds }` (aynı iş formda Server Action ile de yapılır) | `200` · `201` · `400` doğrulama hatası / birlikte oynamadığın oyuncu · `401` |
 | `DELETE /api/teams/[id]` | Takımı siler (yalnızca kurucu) | `204` · `403` · `404` |
 | `GET /api/season` | İçinde bulunulan sezonun XP sıralaması | `200` |
+| `GET /api/badges` | Rozet listesi (oyuncu aktifleri, yönetici hepsini görür) | `200` · `401` |
+| `POST /api/badges` | Rozet ekler (yalnızca yönetici) | `201` + `Location` · `400` · `401` · `403` · `409` kimlik kullanılıyor |
+| `PATCH /api/badges/[id]` · `DELETE /api/badges/[id]` | Rozeti günceller · siler (kazanılmış rozet silinmez, pasifleştirilir) | `200` · `204` · `400` · `401` · `403` · `404` · `409` |
 | `POST /api/demo/start` | Demo maçlarını yeniden kurar, demo oyuncusu olarak oturum açar | `201` + `Set-Cookie` |
 | `GET /api/health` | Uygulama ve veritabanı durumu (`postgres` = Supabase, `pglite` = gömülü) | `200` · `503` veritabanına ulaşılamıyor |
 
@@ -259,6 +279,46 @@ curl -i -X POST http://localhost:3000/api/matches/elbistan-basket/participants  
 Tarayıcıda F12 → **Network** sekmesinde de "Maça Katıl" dendiğinde giden `POST` isteği ve dönen `201` görülebilir.
 
 Maç uç noktaları giriş ister; çerez yoksa `401 Unauthorized` döner.
+
+### Girdi doğrulama (Zod) ve tek biçimli hata yanıtı (Hafta 11)
+
+Bir isteğin sunucudaki yolu:
+
+| Katman | Dosya | Görevi |
+|---|---|---|
+| Middleware | `src/middleware.ts` | Hızlı ön kontrol: giriş yapmamış ziyaretçiyi sayfalardan `/hosgeldin`'e yönlendirir. API'ye dokunmaz; her uç kendi `401`'ini verir |
+| Route Handler / Server Action | `src/app/api/**/route.ts`, `src/app/(tabs)/takimlar/actions.ts` | Gövdeyi okur, **Zod** şemasıyla doğrular, oturuma bakar |
+| İş kuralı ve veri | `src/lib/*.ts` (`server-only`) | Yalnızca doğrulanmış veriyle çalışır; HTTP'den habersizdir. Aynı fonksiyonu hem API hem Server Action çağırır |
+
+- **Şemalar tek dosyada:** `src/lib/schemas.ts`. Örnek: `TeamSchema`, `CreateMatchSchema` (branş–format ve branş–saha uyumu, geçmiş tarih gibi birden çok alana bakan kurallar `superRefine` ile), `RegisterSchema`, `ReviewsSchema`, `ReportSchema`. Şema yalnızca biçimi denetler; "birlikte oynadın mı?", "maç dolu mu?" gibi veritabanı gerektiren kurallar `src/lib`'de kalır.
+- **Gövde okuma:** `parseBody(request, Şema)` (`src/lib/api.ts`) bozuk JSON'da `400 "İstek gövdesi geçerli JSON olmalı."`, nesne olmayan JSON'da (`"metin"`, `[ ]`) yine `400` döner. Eskiden bozuk JSON sessizce `{}` sayılıyordu.
+- **Tek hata biçimi:** bütün hata yanıtları `apiError()` ile üretilir:
+
+  ```json
+  { "error": "Takım adı 2–40 karakter olmalı.",
+    "fields": { "name": ["Takım adı 2–40 karakter olmalı."], "memberIds": ["Takıma en az bir oyuncu ekle."] } }
+  ```
+
+  `error` her hata yanıtında var (istemci yalnızca bunu göstererek çalışabilir); `fields` yalnızca doğrulama hatalarında (`400`) gelir ve formlar mesajı ilgili alanın altında gösterir (`src/lib/api-errors.ts`). Eskiden doğrulama hataları `{ errors: [...] }`, diğerleri `{ error }` biçimindeydi.
+- **Türkçe mesajlar:** şemalardaki mesajlar Türkçe yazıldı; özel mesaj yazılmayan durumlar için Zod'un Türkçe dil paketi açık (`z.config(z.locales.tr())`).
+- **Sayılar:** formdan ve sorgu parametresinden her şey metin gelir; `z.coerce.number()` `"150"`'yi `150`'ye çevirir, `12.5` gibi ondalıklı ücreti `int()` reddeder.
+
+**Ders notundan farklar:** Ders notunda hata biçimi `{ hata: { mesaj, ayrinti } }`. Qadro'nun kodu İngilizce adlandırıldığı ve 11 istemci bileşeni zaten `error` alanını okuduğu için aynı fikir `{ error, fields }` adlarıyla uygulandı. Ders notundaki `proxy.ts`, Next.js 16'nın adıdır; Qadro Next.js 15'te olduğu için aynı dosyanın adı `middleware.ts`.
+
+### Server Action: takım kaydetme formu
+
+`Takımlarım → Yeni Takım Kaydet` formu bir **Server Action**'a bağlı ve `useActionState` ile çalışır:
+
+| Parça | Dosya |
+|---|---|
+| Action (`"use server"`) | `src/app/(tabs)/takimlar/actions.ts` → `createTeamAction(öncekiDurum, formData)` |
+| Form (istemci bileşeni) | `src/components/TeamManager.tsx` → `useActionState(createTeamAction, {})` |
+
+- Düğmelerle seçilen branş ve oyuncular forma gizli alan (`<input type="hidden">`) olarak eklenir; seçilen her oyuncu `memberIds` adıyla bir kez gelir (`formData.getAll`).
+- Doğrulama başarısızsa action `{ fields }` döndürür; hata takım adının ve oyuncu listesinin altında görünür. Yazılan ad ve seçimler state'te durduğu için kaybolmaz.
+- Kayıt başarılıysa `revalidatePath("/takimlar")` listeyi sunucudan yeniden çizer; ayrıca `fetch` ya da `router.refresh()` gerekmez. Form kapanır.
+- Server Action dışarıdan da çağrılabilen herkese açık bir uçtur: oturum ve doğrulama action'ın içinde yapılır. "Kaydet" düğmesi artık geçersiz formda devre dışı bırakılmıyor; kuralı sunucu uyguluyor ve hatayı gösteriyor.
+- Aynı işi yapan `POST /api/teams` duruyor: ikisi de `TeamSchema` ile doğrular ve `createTeam` fonksiyonunu çağırır.
 
 ### Kimlik doğrulama (kayıt ve giriş)
 
@@ -290,6 +350,33 @@ Tarayıcı                                   Sunucu
 | Süresi dolan oturumlar her yeni girişte silinir | Tablo şişmez |
 
 **Demo hesabı:** Giriş ekranındaki "Demo hesabıyla dene" düğmesi, Figma tasarımındaki örnek oyuncu (Atahan) olarak giriş yapar. Hoca ve ekip kayıt olmadan uygulamayı deneyebilir.
+
+### Roller ve yetki (Aralık 2026)
+
+Ara kontrol için en az iki rol istendi. `players.role` sütunu (`PLAYER` / `ADMIN`) migration ile zaten vardı; bu sürümde kullanılmaya başlandı.
+
+```
+İstek ──► middleware (iyimser: çerez yoksa /hosgeldin)
+            │
+            ▼
+   Sayfa / Route Handler / Server Action
+            │  getViewer(): çerez → sessions → players (rol buradan)
+            ▼
+   requireAdmin()        → oyuncuya 404 (sayfanın varlığı da gizli)
+   requireApiRole("ADMIN")   → 401 giriş yok · 403 rol yetmiyor
+   requireActionRole("ADMIN")→ formda "Bu işlem için yetkin yok."
+```
+
+| Karar | Neden |
+|---|---|
+| Rol çerezde değil, her istekte veritabanından okunur | Bir hesabın rolü geri alınırsa hemen geçerli olur; çerezle oynanarak rol yükseltilemez |
+| Middleware'e güvenilmez, her uç kendi kontrolünü yapar | Server Action ve API dışarıdan doğrudan çağrılabilir |
+| Yönetici sayfası oyuncuya `404` döner | Yönetim adresinin varlığı da açığa çıkmaz |
+| Demo hesapları ortam değişkenlerinden kurulur | Şifre koda ve depoya yazılmaz; seed tekrar çalışınca hesap değişmez |
+| Demo kısıtları e-postaya değil hesap kimliğine bağlı (`src/lib/demo-ids.ts`) | Demo hesabına e-posta verilince bile ad/şifre değiştirme ve silme kapalı kalır |
+| Kazanılmış rozet silinemez (`409`), pasifleştirilir | Oyuncuların kazandığı rozet geçmişi bozulmaz |
+
+**Yönetim sayfası (`/yonetim`):** Rozetleri listeler; hedefi satır içinde değiştirme, pasifleştirme, silme ve yeni rozet formu vardır. Form Server Action + `useActionState` ile çalışır; hata olursa yazılanlar korunur ve alan alan Zod mesajı gösterilir.
 
 ### Dashboard: kullanıcı davranışı takibi (`/panel`)
 
@@ -367,5 +454,5 @@ Ayrıntılar: `docs/kasim-tasarim-guncellemesi.md`. Web tarafındaki karşılık
 
 - [ ] Şifremi unuttum (e-posta ile sıfırlama), e-posta doğrulama, Google ile giriş
 - [ ] Gerçek zamanlı sohbet (Supabase Realtime) ve anlık bildirim (Web Push)
-- [ ] Şema değişiklikleri için migration aracı (Drizzle Kit ya da Supabase CLI)
+- [x] Şema değişiklikleri için migration aracı → Prisma 7 (Hafta 11)
 - [ ] Panelde tarih aralığı filtresi ve yalnızca yöneticinin görmesi (rol sistemi)

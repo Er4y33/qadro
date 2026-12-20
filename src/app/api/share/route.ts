@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { readJson } from "@/lib/api";
+import { SharePathSchema } from "@/lib/schemas";
 import { getViewer } from "@/lib/auth";
 import { logEvent } from "@/lib/matches";
 
@@ -8,8 +10,9 @@ import { logEvent } from "@/lib/matches";
  */
 export async function POST(request: Request) {
   const viewer = await getViewer();
-  const body = (await request.json().catch(() => ({}))) as { path?: unknown };
-  const path = typeof body.path === "string" && body.path.startsWith("/") ? body.path.slice(0, 100) : null;
+  // Geçersiz yol 400 değil: paylaşım kaydı en iyi çaba ile tutulur, yol boş yazılır
+  const parsed = SharePathSchema.safeParse(await readJson(request));
+  const path = parsed.success ? parsed.data.path : null;
   await logEvent(viewer?.id ?? null, "achievement_shared", undefined, { path });
   return new NextResponse(null, { status: 204 });
 }

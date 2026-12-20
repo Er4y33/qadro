@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiError } from "@/lib/api";
 import { getViewer } from "@/lib/auth";
 import { listRequests } from "@/lib/requests";
 import { unauthorized } from "@/lib/session";
@@ -11,6 +12,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const viewer = await getViewer();
   if (!viewer) return unauthorized();
   const result = await listRequests((await params).id, viewer.id);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return apiError(result.status, result.error);
   return NextResponse.json({ requests: result.requests });
 }

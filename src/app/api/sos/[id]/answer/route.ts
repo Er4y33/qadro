@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiError } from "@/lib/api";
 import { getViewer } from "@/lib/auth";
 import { unauthorized } from "@/lib/session";
 import { answerSos } from "@/lib/sos";
@@ -12,6 +13,6 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   if (!viewer) return unauthorized();
   const { id } = await params;
   const result = await answerSos(id, viewer.id);
-  if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
+  if (!result.ok) return apiError(result.status, result.error);
   return NextResponse.json({ matchId: result.matchId, xp: result.xp }, { status: 201 });
 }

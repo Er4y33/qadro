@@ -12,11 +12,12 @@ const items = [
   { href: "/sohbetler", label: "Sohbetler", icon: MessageSquare },
   { href: "/bildirimler", label: "Bildirimler", icon: Bell },
   { href: "/siralama", label: "Şehrin En İyileri", icon: Trophy },
-  { href: "/panel", label: "Davranış Paneli", icon: BarChart3 },
+  { href: "/yonetim", label: "Yönetim", icon: BarChart3, adminOnly: true },
   { href: "/profil", label: "Profil", icon: User },
 ];
 
 interface Me {
+  role?: "PLAYER" | "ADMIN";
   name: string;
   initials: string;
   color: string;
@@ -55,7 +56,8 @@ export function DesktopNav() {
       </Link>
 
       <nav className="mt-6 flex flex-col gap-1" aria-label="Ana menü">
-        {items.map(({ href, label, icon: Icon }) => (
+        {/* Yönetim bağlantısı yalnızca yöneticiye görünür; sayfa ayrıca sunucuda rol kontrolü yapar */}
+        {items.filter((item) => !item.adminOnly || me?.role === "ADMIN").map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}

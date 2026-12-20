@@ -2,7 +2,7 @@ import "server-only";
 import { listTeammates } from "./chat";
 import { getDb } from "./db";
 import { logEvent, slugify } from "./matches";
-import { isSport } from "./sports";
+import { TEAM_MAX_MEMBERS, TeamSchema, parseInput, type TeamInput } from "./schemas";
 import type { Sport } from "./types";
 
 /*
@@ -16,7 +16,7 @@ import type { Sport } from "./types";
  * - Takımla davet, yalnızca o takımın üyesi olan organizatör tarafından yapılabilir; kadrodakilere davet gitmez.
  */
 
-export const TEAM_MAX_MEMBERS = 30;
+export { TEAM_MAX_MEMBERS };
 
 export interface TeamMember {
   id: string;
@@ -58,20 +58,10 @@ export async function listTeams(playerId: string): Promise<Team[]> {
   }));
 }
 
-export type TeamInput = { name: string; sport: Sport; memberIds: string[] };
+export type { TeamInput };
 
-export function validateTeam(body: unknown): { ok: true; value: TeamInput } | { ok: false; errors: string[] } {
-  const b = (body ?? {}) as Record<string, unknown>;
-  const errors: string[] = [];
-  const name = typeof b.name === "string" ? b.name.trim() : "";
-  if (name.length < 2 || name.length > 40) errors.push("Takım adı 2–40 karakter olmalı.");
-  if (!isSport(b.sport)) errors.push("Geçersiz branş.");
-  const ids = Array.isArray(b.memberIds) ? [...new Set(b.memberIds.filter((x): x is string => typeof x === "string"))] : [];
-  if (ids.length === 0) errors.push("Takıma en az bir oyuncu ekle.");
-  if (ids.length > TEAM_MAX_MEMBERS - 1) errors.push(`Bir takımda en fazla ${TEAM_MAX_MEMBERS} kişi olabilir.`);
-  if (errors.length) return { ok: false, errors };
-  return { ok: true, value: { name, sport: b.sport as Sport, memberIds: ids } };
-}
+/** Gövdeyi Zod şemasıyla doğrular (src/lib/schemas.ts → TeamSchema). API ve takım formunun Server Action'ı aynı şemayı kullanır. */
+export const validateTeam = (body: unknown) => parseInput(TeamSchema, body);
 
 export type CreateTeamResult = { ok: true; id: string } | { ok: false; status: 400; error: string };
 
