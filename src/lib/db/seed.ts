@@ -1,5 +1,6 @@
 import { BADGES } from "../badges";
 import { seedHistory } from "./seed-history";
+import { ensureAccounts } from "./accounts";
 import type { Db } from "./index";
 
 /**
@@ -132,6 +133,7 @@ export async function seed(db: Db) {
   await seedTeams(db);
   await seedBadges(db);
   await keepDemoFresh(db);
+  await ensureAccounts(db); // demo hesaplarının giriş bilgileri ve yönetici rolü (ortam değişkenlerinden)
   // Örnek oyuncular (e-postasız, demo hesabı dahil) Kullanım Koşulları'nı kabul etmiş sayılır.
   // Demo düğmesinin altında "devam ederek koşulları kabul edersin" yazar (AuthForm).
   await db.query("UPDATE players SET terms_accepted_at = created_at WHERE email IS NULL AND password_hash IS NULL AND terms_accepted_at IS NULL");
