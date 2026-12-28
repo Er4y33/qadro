@@ -65,6 +65,7 @@ npm test
 | `migrations.test.ts` | Prisma migration'ları boş veritabanına uygulanır: 20 tablo, ikinci çalıştırmada değişiklik yok, varsayılan rol, aynı XP kazancının iki kez yazılamaması, CHECK kuralları, rozet seed'i, bağlantı adresi dönüşümü ve SSL ayarı, ER diyagramı |
 | `roles.test.ts` | Roller: girişsiz `401`, oyuncuya `403`, yöneticiye izin (API ve Server Action yardımcıları), demo hesaplarının kurulması ve tekrar çalıştırmada değişmemesi, yönetici e-posta listesiyle rol verme, kazanılmış rozetin silinememesi |
 | `xp-ledger.test.ts` | Puan geçmişi: toplamların oylardan sıfırdan yapılan hesapla her oyuncuda aynı çıkması, eski maçların aktarılması, kararın değişince XP'nin geri alınması, çift gönderim, S.O.S puanının maç başına bir kez verilmesi, demo sıfırlamada puan birikmemesi, veritabanı rozetleri |
+| `security.test.ts` | Güvenlik incelemesinde bulunan açıklar: başlamış maçın kadrosu, eş zamanlı giriş denemeleri, şifre yeniden sorma sınırı, girişsiz maç bilgisi, S.O.S ile onay atlama, eş zamanlı demo ve kayıt, GET ile çıkış |
 
 GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i otomatik çalıştırır (`.github/workflows/ci.yml`). Yukarıdaki rozet son durumu gösterir.
 
@@ -137,6 +138,25 @@ Bedeli: Google/GitHub ile giriş yok ve güvenlik hatalarının sorumluluğu biz
 | `QADRO_ADMIN_EMAILS` (isteğe bağlı, virgülle) | Bu e-postalarla kayıtlı hesaplar yönetici yapılır |
 
 Demo hesaplarında ad, şifre değiştirme ve hesap silme kapalıdır (`403`), böylece ortak kullanılan hesap bozulmaz. Giriş ekranındaki "Demo hesabıyla dene" düğmesi şifresiz olarak demo oyuncusuyla açar.
+
+## Güvenlik incelemesi (Aralık 2026)
+
+27 Route Handler dosyası ve iki Server Action dosyası, Web Programlama 13. hafta ders notundaki kontrol listesiyle tek tek incelendi. Aşağıdaki açıklar gerçek PostgreSQL'le çalışan iki sunucuda denenerek doğrulandı, düzeltildi ve aynı denemeler tekrarlandı. Her düzeltmenin testi var (`tests/security.test.ts`).
+
+| Açık | Önce | Şimdi |
+|---|---|---|
+| Bitmiş maça katılma | Oynamamış biri 10 gün önceki maça girip oy verebiliyor ve XP alıyordu | Başlamış maçın kadrosu kilitli: `409` |
+| Maçtan sonra ayrılma | "Gelmedi" oyu alan oyuncu maçtan ayrılınca kaydı siliniyordu; organizatör de geçmiş maçtan oyuncu çıkarabiliyordu | İkisi de `409` |
+| Eş zamanlı giriş denemeleri | Deneme, şifre kontrolünden sonra sayılıyordu; aynı anda gönderilen 20 deneme de işleniyordu | Deneme önce kaydedilir, sonra sayılır: en fazla 5'i şifre kontrolüne ulaşır |
+| Next.js 15.5.27'de bilinen açıklar | `npm audit --omit=dev`: 2 kritik (`next`, `cross-spawn`) | 15.5.31; sitenin paketlerinde kritik uyarı kalmadı |
+| Maç bilgisi girişsiz okunuyordu | `GET /api/matches/[id]` gizli maçın kadrosunu da veriyordu | `401`; gizli maçı bağlantısını bilen, giriş yapmış oyuncu görür |
+| S.O.S organizatör onayını atlıyordu | Onaylı katılımlı maçta çağrıya yanıt veren doğrudan kadroya giriyordu | Bu maçlarda çağrıyı yalnızca organizatör açabilir |
+| Şifre yeniden sorulurken sınır yoktu | Şifre değiştirme ve hesap silmede sınırsız deneme | 5 hatalı denemeden sonra `429`; giriş sayacından ayrı |
+| Eş zamanlı demo ve kayıt | Aynı anda gelen isteklerin biri dışında hepsi `500` alıyordu | Demo tek işlem ve kilitle kurulur; kayıtta tekrarı `UNIQUE` engeller (`409`) |
+| `GET` ile çıkış | Başka sitedeki bir bağlantı kullanıcıyı çıkarabiliyordu | `GET` yalnızca geçersiz çerezi temizler; çıkış `POST` |
+| Hata ekranı ve `.env.example` yoktu | Hata olunca Next.js'in genel sayfası | `error.tsx` yalnızca hata kodunu gösterir; `.env.example` eklendi |
+
+**Bilerek bırakılanlar:** `npm audit`'te kalan uyarılar (Prisma aracı, test aracı Vitest ve Next.js'in içindeki `postcss`; düzeltmeleri Prisma 8, Vitest 5 ve Next.js 16'ya geçmek) ve arkadaş grubunun sahte maç kurup birbirine oy vererek XP toplaması (kural değişikliği gerekir; `docs/oyunlastirma-rotasi.md`, Riskler).
 
 ## Klasör yapısı
 
