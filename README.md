@@ -67,6 +67,7 @@ npm test
 | `match-list.test.ts` | Başlamış maç yalnızca kadrosuna görünür; demo turunun hiçbir adımı yönetici sayfasına gitmez |
 | `standings.test.ts` | Hafta sınırı (Türkiye saatiyle pazartesi 00:00), dönemlere göre XP sıralaması, ilk 10 dışındaki oyuncunun satırı ve hedefi |
 | `admin-panel.test.ts` | XP düzeltme: rol kontrolü, çift gönderim, eş zamanlı istekte toplamın eksiye düşmemesi; puan geçmişi ve şikâyet listesi |
+| `xp-toast.test.ts`, `level-up.test.ts`, `badge-unlocked.test.ts`, `reward-feedback.test.ts` | Ödül geri bildirimi: XP metni, seviye özeti, rozet ikonları ve pencerelerin sırası |
 | `xp-ledger.test.ts` | Puan geçmişi: toplamların oylardan sıfırdan yapılan hesapla her oyuncuda aynı çıkması, eski maçların aktarılması, kararın değişince XP'nin geri alınması, çift gönderim, S.O.S puanının maç başına bir kez verilmesi, demo sıfırlamada puan birikmemesi, veritabanı rozetleri |
 | `security.test.ts` | Güvenlik incelemesinde bulunan açıklar: başlamış maçın kadrosu, eş zamanlı giriş denemeleri, şifre yeniden sorma sınırı, girişsiz maç bilgisi, S.O.S ile onay atlama, eş zamanlı demo ve kayıt, GET ile çıkış |
 
@@ -222,6 +223,7 @@ src/
 | [ER diyagramı (Mermaid)](docs/er-diyagrami.md) | Web Programlama |
 | [1. hafta: İlk Git deposu](docs/hafta-01-ilk-git-deposu.md) | Web Programlama |
 | [23 Ekim güncellemesi ve olay raporu](docs/23-ekim-guncellemesi.md) | Web Programlama |
+| [Rakip analizi ve çıkış planı](docs/rakip-analizi.md) | Oyunlaştırma |
 | [Kasım 2026: branşa özel tasarım](docs/kasim-tasarim-guncellemesi.md) | Web Programlama, Oyunlaştırma |
 
 ## Oyunlaştırma
@@ -261,6 +263,7 @@ Arayüz, Melih Atahan Akgün'ün Figma tasarımlarından birebir koda aktarıld�
 - [x] Roller (oyuncu / yönetici), yönetim sayfası, rozet API'si ve demo hesapları
 - [x] Puan geçmişi (`xp_transactions`), veritabanından yönetilen rozetler ve "İlk Yardım" rozeti
 - [x] Haftalık / sezonluk / tüm zamanlar XP sıralaması; yönetici panelinde şikâyetler, puan geçmişi ve XP düzeltme
+- [x] İşlem sonrası XP bildirimi, seviye atlama ve yeni rozet pencereleri
 - [x] Çevrimdışı ekranı ve service worker
 - [ ] Gerçek zamanlı sohbet (şimdilik 4 saniyede bir yeni mesaj sorgusu)
 - [ ] Anlık bildirim (Web Push)
@@ -293,8 +296,8 @@ Projede yapay zekâ desteği kullandık. Kodun, testlerin ve belgelerin büyük 
 |---|---|---|
 | Ekran tasarımları ve renkler | Melih | Figma → `src/app/globals.css`, `src/components/` |
 | Branş temaları, branşa özel saha, övgü ve Maç Geçmişi tasarımı | Melih | [Kasım güncellemesi](docs/kasim-tasarim-guncellemesi.md) |
-| XP bildirimi, seviye atlama ve rozet pencereleri | Melih | `feat/geri-bildirim-ui` dalı (ana dala alınmayı bekliyor) |
-| Rakip analizi ve çıkış planı | Melih | `docs/rakip-analizi` dalı (ana dala alınmayı bekliyor) |
+| XP bildirimi, seviye atlama ve rozet pencereleri | Melih | [#15](https://github.com/Er4y33/qadro/pull/15): `XpToast`, `LevelUpDialog`, `BadgeUnlocked` |
+| Rakip analizi ve çıkış planı | Melih | [#16](https://github.com/Er4y33/qadro/pull/16): [Rakip analizi](docs/rakip-analizi.md) |
 | Oyunlaştırma rotası, maç, S.O.S, değerlendirme ve sohbet akışları | Eray | [Rota belgesi](docs/oyunlastirma-rotasi.md), `src/lib/` |
 | Google Play hazırlığı: yasal sayfalar, bildirme ve engelleme, çevrimdışı ekran | Eray | [#1](https://github.com/Er4y33/qadro/pull/1), [#2](https://github.com/Er4y33/qadro/pull/2), [#3](https://github.com/Er4y33/qadro/pull/3), [#4](https://github.com/Er4y33/qadro/pull/4), [#5](https://github.com/Er4y33/qadro/pull/5) |
 | Prisma, migration'lar ve Zod doğrulama | Eray | [#6](https://github.com/Er4y33/qadro/pull/6), [#7](https://github.com/Er4y33/qadro/pull/7) |
