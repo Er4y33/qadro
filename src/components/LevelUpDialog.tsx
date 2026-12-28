@@ -19,7 +19,7 @@ const fmt = (n: number) => n.toLocaleString("tr-TR");
 /**
  * Seviye atlayınca açılan kutlama penceresi.
  * Toast'tan farklı olarak kendiliğinden kapanmaz: seviye atlamak nadir ve önemli bir an.
- * Şimdilik props ile çalışır; puan geçmişi bitince gerçek veriye bağlanacak.
+ * Gerçek puanla RewardFeedback içinden gösterilir.
  *
  * Örnek: <LevelUpDialog open={open} totalXp={1446} onClose={() => setOpen(false)} />
  *

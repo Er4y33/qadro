@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LifeBuoy } from "lucide-react";
 import type { OpenSosCall } from "@/lib/sos";
 import { SPORT_EMOJI } from "@/lib/sports";
+import { RewardFeedback, type Reward } from "./RewardFeedback";
 
 const timeFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
 
@@ -40,7 +41,7 @@ export function SosInbox({ calls, nextBadge }: { calls: OpenSosCall[]; nextBadge
 }
 
 function SosCard({ call, nextBadge }: { call: OpenSosCall; nextBadge?: NextBadge }) {
-  const [reward, setReward] = useState<{ xp: number; newBadges: { name: string }[] } | null>(null);
+  const [reward, setReward] = useState<Reward | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -79,6 +80,7 @@ function SosCard({ call, nextBadge }: { call: OpenSosCall; nextBadge?: NextBadge
         <Link href={`/mac/${call.matchId}`} className="mt-3 inline-block rounded-lg bg-primary px-4 py-1.5 text-xs font-bold text-on-primary">
           Maça Git
         </Link>
+        <RewardFeedback reward={reward} reason="S.O.S yanıtı" />
       </li>
     );
   }

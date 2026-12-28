@@ -17,7 +17,7 @@ export function formatXp(amount: number) {
 
 /**
  * XP kazanınca çıkan kısa bildirim (toast).
- * Şimdilik props ile çalışır; puan geçmişi bitince gerçek veriye bağlanacak.
+ * Gerçek puanla RewardFeedback içinden gösterilir.
  *
  * Örnek: <XpToast amount={40} reason="S.O.S yanıtı" onClose={() => setToast(null)} />
  *

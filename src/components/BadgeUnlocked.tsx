@@ -9,7 +9,7 @@ import { cn } from "./ui";
  * Yeni bir rozet açılınca çıkan pencere.
  * LevelUpDialog ile aynı iskelet (yerleşik <dialog>, büyüyerek açılma, "Devam" düğmesi): iki kutlama aynı aileden görünür.
  * Rozet dairesi sarıdır (warning): profildeki BadgeGrid kazanılmış rozetleri de bu renkte gösterir.
- * Şimdilik props ile çalışır; rozetler veritabanına taşınınca gerçek veriye bağlanacak.
+ * Veritabanında yeni kazanılan rozetle RewardFeedback içinden gösterilir.
  *
  * Örnek: <BadgeUnlocked open={open} badge={BADGES[2]} onClose={() => setOpen(false)} />
  */

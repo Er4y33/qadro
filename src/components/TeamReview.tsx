@@ -5,8 +5,8 @@ import Link from "next/link";
 import { Check, Crown, PartyPopper, X } from "lucide-react";
 import type { LineupSlot, Sport } from "@/lib/types";
 import { BADGES } from "@/lib/badges";
-import { XP_REWARDS } from "@/lib/gamification";
 import { POSITION_NAMES, praisesFor } from "@/lib/praise";
+import { RewardFeedback, type Reward } from "./RewardFeedback";
 import { Avatar, ProgressBar, cn } from "./ui";
 
 interface Review {
@@ -36,13 +36,13 @@ export function TeamReview({
   const [index, setIndex] = useState(0);
   const [reviews, setReviews] = useState<Review[]>(() => teammates.map(() => ({ attended: null, late: false, praiseId: null })));
   const [mvpId, setMvpId] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [reward, setReward] = useState<Reward | null>(null); // gönderim başarılı olunca sunucudan gelir
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  if (submitted) {
+  if (reward) {
     const mvp = teammates.find((t) => t.player.id === mvpId)?.player.name ?? null;
-    return <Summary matchId={matchId} reviews={reviews} ratingsGivenBefore={ratingsGivenBefore} mvpName={mvp} />;
+    return <Summary matchId={matchId} reward={reward} reviews={reviews} ratingsGivenBefore={ratingsGivenBefore} mvpName={mvp} />;
   }
 
   const isLast = index === teammates.length - 1;
@@ -61,7 +61,7 @@ export function TeamReview({
         }),
       });
       // Not: router.refresh() burada çağrılmaz; sayfa sunucuda "zaten değerlendirdin" durumuna geçip özet ekranını silerdi.
-      if (res.status === 201) setSubmitted(true);
+      if (res.status === 201) setReward(await res.json());
       else {
         const body = await res.json().catch(() => ({}));
         setError(body.error ?? "Değerlendirme gönderilemedi.");
@@ -256,16 +256,17 @@ export function TeamReview({
 
 function Summary({
   matchId,
+  reward,
   reviews,
   ratingsGivenBefore,
   mvpName,
 }: {
   matchId: string;
+  reward: Reward;
   reviews: Review[];
   ratingsGivenBefore: number;
   mvpName: string | null;
 }) {
-  const xp = reviews.length * XP_REWARDS.ratedOthers;
   const praiseCount = reviews.filter((r) => r.praiseId).length;
   const fairPlay = BADGES.find((b) => b.id === "adil-oyuncu")!;
   // Başarım maç sayısıyla ilerler: bu gönderimle bir maç daha değerlendirilmiş oldu
@@ -288,7 +289,7 @@ function Summary({
       )}
 
       <div className="mt-6 w-full rounded-2xl border border-line bg-surface p-4 text-left">
-        <p className="text-sm font-bold text-primary">+{xp} XP</p>
+        <p className="text-sm font-bold text-primary">+{reward.xp} XP</p>
         <div className="mt-3 flex items-baseline justify-between">
           <p className="text-sm font-semibold">{fairPlay.name} başarımı</p>
           <span className="text-xs font-semibold">
@@ -305,6 +306,7 @@ function Summary({
       >
         Maça Dön
       </Link>
+      <RewardFeedback reward={reward} reason={`${reviews.length} oyuncu değerlendirildi`} />
     </main>
   );
 }
