@@ -64,6 +64,9 @@ npm test
 | `schemas.test.ts` | Zod şemaları: alan alan hata gruplama, takım üyelerinin tekilleştirilmesi, birden çok alana bakan maç kuralları, metin gelen sayıların çevrilmesi, değerlendirme ve bildirim gövdeleri; tek biçimli hata yanıtı (bozuk JSON, nesne olmayan gövde, `{ error, fields }`), Türkçe varsayılan mesajlar |
 | `migrations.test.ts` | Prisma migration'ları boş veritabanına uygulanır: 20 tablo, ikinci çalıştırmada değişiklik yok, varsayılan rol, aynı XP kazancının iki kez yazılamaması, CHECK kuralları, rozet seed'i, bağlantı adresi dönüşümü ve SSL ayarı, ER diyagramı |
 | `roles.test.ts` | Roller: girişsiz `401`, oyuncuya `403`, yöneticiye izin (API ve Server Action yardımcıları), demo hesaplarının kurulması ve tekrar çalıştırmada değişmemesi, yönetici e-posta listesiyle rol verme, kazanılmış rozetin silinememesi |
+| `match-list.test.ts` | Başlamış maç yalnızca kadrosuna görünür; demo turunun hiçbir adımı yönetici sayfasına gitmez |
+| `standings.test.ts` | Hafta sınırı (Türkiye saatiyle pazartesi 00:00), dönemlere göre XP sıralaması, ilk 10 dışındaki oyuncunun satırı ve hedefi |
+| `admin-panel.test.ts` | XP düzeltme: rol kontrolü, çift gönderim, eş zamanlı istekte toplamın eksiye düşmemesi; puan geçmişi ve şikâyet listesi |
 | `xp-ledger.test.ts` | Puan geçmişi: toplamların oylardan sıfırdan yapılan hesapla her oyuncuda aynı çıkması, eski maçların aktarılması, kararın değişince XP'nin geri alınması, çift gönderim, S.O.S puanının maç başına bir kez verilmesi, demo sıfırlamada puan birikmemesi, veritabanı rozetleri |
 | `security.test.ts` | Güvenlik incelemesinde bulunan açıklar: başlamış maçın kadrosu, eş zamanlı giriş denemeleri, şifre yeniden sorma sınırı, girişsiz maç bilgisi, S.O.S ile onay atlama, eş zamanlı demo ve kayıt, GET ile çıkış |
 
@@ -89,11 +92,14 @@ GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i 
 | `/ayarlar` | **Ayarlar**: ad, şifre değiştirme, tema, çıkış, hesabı silme | **SSR** + CSR |
 | `/kesfet` | Haritada açık maçlar (Leaflet + OpenStreetMap) | SSR + harita istemcide (CSR) |
 | `/saha/[id]` | Saha Konumu, yol tarifi | **SSG**: `generateStaticParams` ile her tesis build anında üretilir |
-| `/siralama` | Şehrin En İyileri (takım arkadaşlarının oylarından) ve sezon tablosu | **ISR**: 5 dakikada bir arka planda yenilenir |
+| `/siralama` | Şehrin En İyileri (takım arkadaşlarının oylarından) ve XP sıralaması: Bu Hafta / Bu Sezon / Tüm Zamanlar, ilk 10 ve kendi satırın | **ISR**: 5 dakikada bir arka planda yenilenir; XP sıralaması istemcide canlı okunur |
 | `/mac/[id]/degerlendir` | Takımı Değerlendir: Geldi/Gelmedi, geç kaldı, övgü, MVP | SSR + CSR |
 | `/sos` | S.O.S çağrısı başlatma | SSR + CSR |
 | `/bildirimler` | S.O.S çağrıları, katılma istekleri ve sonuçları, okunmamış mesajlar, değerlendirme hatırlatması, övgüler, MVP | **SSR** |
 | `/yonetim` | Yönetim: rozet ekleme, hedef değiştirme, pasifleştirme ve silme (yalnızca yönetici; oyuncu `404` görür) | **SSR** + form istemcide |
+| `/yonetim/puanlar` | Oyuncunun puan geçmişi ve sebep yazarak XP düzeltme (yalnızca yönetici) | **SSR** + form istemcide |
+| `/yonetim/sikayetler` | Oyuncuların gönderdiği şikâyetler (yalnızca yönetici) | **SSR** |
+| `/olcum` | Oyunlaştırma ölçütlerinin toplamları, kişi bilgisi yok (demo turunun son ekranı) | **SSR** |
 | `/panel` | Kullanıcı davranışı dashboard'u (`user_events`) ve oyunlaştırma ölçütleri (yalnızca yönetici) | **SSR** |
 | `/demo` | Rehberli oyunlaştırma demo turu (9 adım, demo verisini sıfırlar) | SSR + rehber kartı istemcide |
 | `/gizlilik` | Gizlilik Politikası (Google Play mağaza girişi için) | Statik (SSG), giriş gerektirmez |
@@ -127,7 +133,7 @@ Bedeli: Google/GitHub ile giriş yok ve güvenlik hatalarının sorumluluğu biz
 | Yetki | `src/lib/session.ts` | `requireViewer` / `requireAdmin` (sayfalar), `requireApiRole` (Route Handler: `401` / `403`), `requireActionRole` (Server Action) |
 | Ön kontrol | `src/middleware.ts` | Yalnızca iyimser yönlendirme; asıl karar her uçta yeniden verilir |
 
-**Roller:** `players.role` sütunu `PLAYER` (varsayılan) veya `ADMIN`. Yönetici `/yonetim` ve `/panel` sayfalarını görür, rozet API'sinde (`POST/PATCH/DELETE /api/badges`) yazma yetkisi vardır. Oyuncu bu sayfalarda `404`, API'de `403` alır; giriş yapmamış ziyaretçi `401`.
+**Roller:** `players.role` sütunu `PLAYER` (varsayılan) veya `ADMIN`. Yönetici `/yonetim` (alt sayfalarıyla) ve `/panel` sayfalarını görür, XP düzeltebilir (kendi puanını düzeltemez), rozet API'sinde (`POST/PATCH/DELETE /api/badges`) yazma yetkisi vardır. Oyuncu bu sayfalarda `404`, API'de `403` alır; giriş yapmamış ziyaretçi `401`.
 
 **Demo hesapları:** Şifreler koda yazılmaz; ortam değişkenlerinden okunur ve her seed'de (tekrar çalıştırılınca değişmeden) kurulur. Giriş bilgileri hocaya ayrıca iletilir.
 
@@ -186,6 +192,8 @@ src/
     ├── types.ts         # Veri tipleri
     ├── auth.ts, password.ts, session.ts  # Oturum (DAL), şifre özetleme, rol kontrolü
     ├── badge-admin.ts   # Rozet ekleme / güncelleme / silme
+    ├── xp-admin.ts      # Yönetici: puan geçmişi ve XP düzeltme
+    ├── report-admin.ts  # Yönetici: şikâyet listesi
     ├── db/              # Veritabanı bağlantısı, migration çalıştırıcı (PGlite) ve örnek veri
     ├── matches.ts       # Maç sorguları (listele, oluştur, katıl, ayrıl)
     ├── requests.ts      # Onaylı katılım: istek, onay/ret, kadrodan çıkarma
@@ -252,6 +260,7 @@ Arayüz, Melih Atahan Akgün'ün Figma tasarımlarından birebir koda aktarıld�
 - [x] Sağlamlık: işlem (transaction) ve satır kilidiyle kontenjan, giriş deneme sınırı (429), zamanında gelme XP'si
 - [x] Roller (oyuncu / yönetici), yönetim sayfası, rozet API'si ve demo hesapları
 - [x] Puan geçmişi (`xp_transactions`), veritabanından yönetilen rozetler ve "İlk Yardım" rozeti
+- [x] Haftalık / sezonluk / tüm zamanlar XP sıralaması; yönetici panelinde şikâyetler, puan geçmişi ve XP düzeltme
 - [ ] Çevrimdışı çalışma (service worker)
 - [ ] Gerçek zamanlı sohbet (şimdilik 4 saniyede bir yeni mesaj sorgusu)
 - [ ] Anlık bildirim (Web Push)
