@@ -1,11 +1,13 @@
 import "server-only";
-import type { PlayerStats } from "./badges";
+import type { BadgeProgress, PlayerStats } from "./badges";
 import { getDb } from "./db";
-import { daysLeft, levelFromXp, playerAttributes, XP_REWARDS, type Streak } from "./gamification";
+import { daysLeft, levelFromXp, playerAttributes, type Streak } from "./gamification";
 import { countMvpAwards, countSosAnswered, getSeasonStandings, getStreak } from "./progress";
+import { awardBadges } from "./player-badges";
 import { getReputation, type Reputation } from "./reviews";
 import { getVenue } from "./venues";
 import { SPORT_LABELS, type Sport } from "./types";
+import { getTotalXp } from "./xp";
 
 export interface SportSkill {
   sport: Sport;
@@ -33,6 +35,8 @@ export interface Profile {
   reliability: number;
   mvpAwards: number;
   stats: PlayerStats;
+  /** Rozetler ve ilerlemeleri (tanımlar veritabanından) */
+  badges: BadgeProgress[];
   /** Radar grafiği; takım arkadaşlarından değerlendirme gelmeden boş */
   attributes: { label: string; value: number }[] | null;
   /** Branşa göre övgüler ve radar grafiği (profildeki branş sekmeleri) */
@@ -59,6 +63,35 @@ function roleOf(played: number, organized: number, mvp: number): string {
   if (mvp >= 2) return "Maçın Yıldızı";
   if (played >= 5) return "Sahanın Müdavimi";
   return "Oyuncu";
+}
+
+/** Rozet koşullarının baktığı istatistikler. Elde zaten hesaplanmış değerler varsa tekrar sorgulanmaz. */
+export async function getPlayerStats(
+  playerId: string,
+  known?: { reputation: Reputation; sosAnswered: number; mvpAwards: number },
+): Promise<PlayerStats> {
+  const db = await getDb();
+  const reputation = known?.reputation ?? (await getReputation(playerId));
+  const [row] = await db.query<{ organized: number; venues: number; sports: number }>(
+    `SELECT
+       (SELECT count(*)::int FROM matches WHERE organizer_id = $1)            AS organized,
+       count(DISTINCT m.venue_id) FILTER (WHERE m.starts_at < now())::int     AS venues,
+       count(DISTINCT m.sport) FILTER (WHERE m.starts_at < now())::int        AS sports
+     FROM match_participants mp JOIN matches m ON m.id = mp.match_id
+     WHERE mp.player_id = $1`,
+    [playerId],
+  );
+  return {
+    // Sahte maç engeli: yalnızca takım arkadaşlarının oylarıyla onaylanan maçlar oynanmış sayılır
+    matchesPlayed: reputation.confirmed,
+    onTimeStreak: reputation.onTimeStreak,
+    sosAnswered: known?.sosAnswered ?? (await countSosAnswered(playerId)),
+    ratingsGiven: reputation.ratingsGiven,
+    matchesOrganized: row.organized,
+    venuesVisited: row.venues,
+    sportsPlayed: row.sports,
+    mvpAwards: known?.mvpAwards ?? (await countMvpAwards(playerId)),
+  };
 }
 
 /**
@@ -91,34 +124,10 @@ export async function getProfile(player: PlayerBase): Promise<Profile> {
     reviewed: r.reviewed,
   }));
 
-  const [row] = await db.query<{ organized: number; venues: number; sports: number }>(
-    `SELECT
-       (SELECT count(*)::int FROM matches WHERE organizer_id = $1)            AS organized,
-       count(DISTINCT m.venue_id) FILTER (WHERE m.starts_at < now())::int     AS venues,
-       count(DISTINCT m.sport) FILTER (WHERE m.starts_at < now())::int        AS sports
-     FROM match_participants mp JOIN matches m ON m.id = mp.match_id
-     WHERE mp.player_id = $1`,
-    [player.id],
-  );
-
-  // Sahte maç engeli: yalnızca takım arkadaşlarının oylarıyla onaylanan maçlar oynanmış sayılır ve XP kazandırır
-  const played = reputation.confirmed;
-  const stats: PlayerStats = {
-    matchesPlayed: played,
-    onTimeStreak: reputation.onTimeStreak,
-    sosAnswered,
-    ratingsGiven: reputation.ratingsGiven,
-    matchesOrganized: row.organized,
-    venuesVisited: row.venues,
-    sportsPlayed: row.sports,
-    mvpAwards,
-  };
-  const totalXp =
-    played * XP_REWARDS.matchAttended +
-    reputation.onTime * XP_REWARDS.onTime +
-    reputation.reviewsGiven * XP_REWARDS.ratedOthers +
-    sosAnswered * XP_REWARDS.sosAnswered +
-    mvpAwards * XP_REWARDS.mvp;
+  const stats = await getPlayerStats(player.id, { reputation, sosAnswered, mvpAwards });
+  const played = stats.matchesPlayed;
+  const totalXp = await getTotalXp(db, player.id);
+  const { badges } = await awardBadges(player.id, stats);
 
   // Kayıtlı seviye ve puan, hesaplanan değerlerle eşitlenir: maç kartlarındaki "Lvl. • Yıldız" ve "Seviyeme uygun" filtresi bunları okur
   const level = levelFromXp(totalXp).level;
@@ -144,12 +153,13 @@ export async function getProfile(player: PlayerBase): Promise<Profile> {
     name: player.name,
     initials: player.initials,
     color: player.color,
-    role: roleOf(played, row.organized, mvpAwards),
+    role: roleOf(played, stats.matchesOrganized, mvpAwards),
     city: "Kahramanmaraş",
     totalXp,
     reliability: reputation.reliability,
     mvpAwards,
     stats,
+    badges,
     attributes: playerAttributes({
       praises: reputation.bySport[primarySport].praises,
       attendedVotes: reputation.bySport[primarySport].attendedVotes,

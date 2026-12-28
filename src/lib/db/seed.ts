@@ -140,7 +140,7 @@ export async function seed(db: Db) {
 }
 
 /**
- * Rozet tanımları: src/lib/badges.ts'teki 8 rozet badges tablosuna eklenir.
+ * Rozet tanımları: src/lib/badges.ts'teki rozetler badges tablosuna eklenir.
  * Var olan rozete dokunulmaz (ON CONFLICT DO NOTHING); yönetici panelinden yapılan değişiklikler korunur.
  */
 export async function seedBadges(db: Pick<Db, "query">) {

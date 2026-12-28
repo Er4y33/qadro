@@ -53,7 +53,7 @@ export const DEMO_STEPS: DemoStep[] = [
     id: "sos",
     path: "/bildirimler",
     title: "S.O.S: son dakika eksiğini kapat",
-    todo: "“Acil Kaleci Aranıyor!” kartında Kabul Et'e bas. Kadroya eklenirsin, +40 XP alır ve Kurtarıcı başarımına ilerlersin.",
+    todo: "“Acil Kaleci Aranıyor!” kartında Kabul Et'e bas. Kadroya eklenirsin, +40 XP ve “İlk Yardım” rozetini alırsın.",
     mechanic:
       "Kadroda eksik kalan oyuncu S.O.S başlatır; çağrı kadroda olmayan oyunculara düşer, ilk kabul eden kadroya girer. Yanıt süresi panelde ölçülür.",
     theory: [
@@ -91,7 +91,7 @@ export const DEMO_STEPS: DemoStep[] = [
     id: "profil",
     path: "/profil",
     title: "Profil: ilerleme, seri ve sezon",
-    todo: "Seviye çubuğuna, haftalık seriye, sezon XP'sine, onay bekleyen maçlara ve başarımlara bak. S.O.S sonrası Kurtarıcı ilerlemesini gör.",
+    todo: "Seviye çubuğuna, haftalık seriye, sezon XP'sine, onay bekleyen maçlara ve başarımlara bak. S.O.S sonrası kazandığın İlk Yardım rozetini ve Kurtarıcı ilerlemesini gör.",
     mechanic:
       "XP ve seviye (yetkinlik), haftalık seri (alışkanlık), sezon XP'si (her sezon sıfırlanır), rozetler (davranış çeşitliliği).",
     theory: [
