@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "./db";
-import { levelFromXp, reliabilityScore, resolveAttendanceCounts, resolveMvp, resolveOnTime, seasonOf, weeklyStreak, XP_REWARDS, type Season, type Streak } from "./gamification";
+import { levelFromXp, reliabilityScore, resolveAttendanceCounts, resolveMvp, seasonOf, weeklyStreak, type Season, type Streak } from "./gamification";
 
 /*
  * Oyuncu ilerlemesi: onaylanan maçlar, MVP ödülleri, S.O.S yanıtları, haftalık seri ve sezon XP'si.
@@ -60,9 +60,10 @@ export async function countMvpAwards(playerId: string): Promise<number> {
   return (await getMvpWinners()).filter((w) => w.playerId === playerId).length;
 }
 
+/** S.O.S ile yardım edilen maç sayısı. Aynı maçta ikinci kez yanıtlamak sayıyı artırmaz (XP kuralıyla aynı). */
 export async function countSosAnswered(playerId: string): Promise<number> {
   const db = await getDb();
-  const [row] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM sos_calls WHERE answered_by = $1", [playerId]);
+  const [row] = await db.query<{ n: number }>("SELECT count(DISTINCT match_id)::int AS n FROM sos_calls WHERE answered_by = $1", [playerId]);
   return row.n;
 }
 
@@ -88,8 +89,8 @@ export interface SeasonStandings {
 }
 
 /**
- * Sezon XP'si: sezon içinde onaylanan maçlar, değerlendirilen oyuncular, yanıtlanan S.O.S çağrıları ve MVP ödülleri.
- * Kaynaklar XP_REWARDS'taki tek tablodan gelir; profil ve sıralama aynı kuralı kullanır.
+ * Sezon XP'si: puan geçmişinde (xp_transactions) tarihi sezonun içinde olan satırların toplamı.
+ * Profil ve sıralama aynı tabloyu okur; satırların nasıl kazanıldığı src/lib/xp.ts'te.
  */
 export async function getSeasonStandings(now = new Date()): Promise<SeasonStandings> {
   const season = seasonOf(now);
@@ -124,44 +125,17 @@ export async function syncLevels() {
   }
 }
 
+/** Tarih aralığındaki puan geçmişini (xp_transactions) oyuncu başına toplar */
 async function xpTable(range: { from: Date; to: Date }): Promise<SeasonEntry[]> {
   const db = await getDb();
-
-  const attendance = await db.query<{ player_id: string; total: number; absent: number; late: number }>(
-    `SELECT mp.player_id, count(r.target_id)::int AS total, count(*) FILTER (WHERE r.attended = false)::int AS absent,
-            count(*) FILTER (WHERE r.late)::int AS late
-     FROM match_participants mp
-     JOIN matches m ON m.id = mp.match_id AND m.starts_at < now() AND m.starts_at >= $1 AND m.starts_at < $2
-     LEFT JOIN match_reviews r ON r.match_id = mp.match_id AND r.target_id = mp.player_id
-     GROUP BY mp.player_id, mp.match_id`,
+  const rows = await db.query<{ id: string; name: string; initials: string; color: string; xp: number }>(
+    `SELECT p.id, p.name, p.initials, p.color, sum(x.amount)::int AS xp
+     FROM xp_transactions x JOIN players p ON p.id = x.player_id
+     WHERE x.created_at >= $1 AND x.created_at < $2
+     GROUP BY p.id HAVING sum(x.amount) > 0`,
     [range.from.toISOString(), range.to.toISOString()],
   );
-  const reviews = await db.query<{ player_id: string; n: number }>(
-    "SELECT reviewer_id AS player_id, count(*)::int AS n FROM match_reviews WHERE created_at >= $1 AND created_at < $2 GROUP BY reviewer_id",
-    [range.from.toISOString(), range.to.toISOString()],
-  );
-  const sos = await db.query<{ player_id: string; n: number }>(
-    "SELECT answered_by AS player_id, count(*)::int AS n FROM sos_calls WHERE answered_by IS NOT NULL AND answered_at >= $1 AND answered_at < $2 GROUP BY answered_by",
-    [range.from.toISOString(), range.to.toISOString()],
-  );
-  const mvps = await getMvpWinners(range);
-  const players = await db.query<{ id: string; name: string; initials: string; color: string }>(
-    "SELECT id, name, initials, color FROM players",
-  );
-
-  const xp = new Map<string, number>();
-  const add = (id: string, amount: number) => xp.set(id, (xp.get(id) ?? 0) + amount);
-  for (const a of attendance) {
-    if (resolveAttendanceCounts(a.total, a.absent) === true) add(a.player_id, XP_REWARDS.matchAttended);
-    if (resolveOnTime(a.total, a.absent, a.late) === true) add(a.player_id, XP_REWARDS.onTime);
-  }
-  for (const r of reviews) add(r.player_id, r.n * XP_REWARDS.ratedOthers);
-  for (const s of sos) add(s.player_id, s.n * XP_REWARDS.sosAnswered);
-  for (const m of mvps) add(m.playerId, XP_REWARDS.mvp);
-
-  return players
-    .map((p) => ({ playerId: p.id, name: p.name, initials: p.initials, color: p.color, xp: xp.get(p.id) ?? 0 }))
-    .filter((e) => e.xp > 0)
+  return rows
     .sort((a, b) => b.xp - a.xp || a.name.localeCompare(b.name, "tr"))
-    .map((e, i) => ({ ...e, rank: i + 1 }));
+    .map((r, i) => ({ playerId: r.id, name: r.name, initials: r.initials, color: r.color, xp: r.xp, rank: i + 1 }));
 }
