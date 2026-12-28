@@ -1,6 +1,6 @@
 import "server-only";
 import { getDb } from "./db";
-import { getMatch, joinInTransaction, logEvent, type JoinResult } from "./matches";
+import { getMatch, joinInTransaction, logEvent, MATCH_STARTED_ERROR, type JoinResult } from "./matches";
 import { POSITIONS } from "./sports";
 import { BLOCKED_JOIN_ERROR, blockedByOrganizer } from "./safety";
 import { getVenue } from "./venues";
@@ -40,6 +40,11 @@ export async function createSos(matchId: string, playerId: string, position: str
   if (!POSITIONS[match.sport].includes(position)) return { ok: false, status: 400, error: "Bu branş için geçersiz mevki." };
   if (!match.participants.some((p) => p.id === playerId)) {
     return { ok: false, status: 403, error: "S.O.S çağrısını yalnızca maçın kadrosundaki oyuncular başlatabilir." };
+  }
+  // S.O.S'a yanıt veren doğrudan kadroya girer. Onaylı katılımda bu, organizatörün onayını atlamak olurdu;
+  // çağrıyı organizatörün kendisi açarsa onayı baştan vermiş sayılır.
+  if (match.requiresApproval && match.organizer.id !== playerId) {
+    return { ok: false, status: 403, error: "Onaylı katılımlı maçta S.O.S çağrısını yalnızca organizatör başlatabilir." };
   }
   if (new Date(match.startsAt).getTime() <= Date.now()) return { ok: false, status: 409, error: "Maç başladı, çağrı açılamaz." };
   if (match.joined >= match.capacity) return { ok: false, status: 409, error: "Kadro zaten tam." };
@@ -115,7 +120,7 @@ class JoinFailed extends Error {
  * XP maç başına bir kez verilir: kabul et → ayrıl → yeni çağrıyı kabul et döngüsü ikinci kez puan getirmez.
  */
 export async function answerSos(callId: string, playerId: string): Promise<AnswerSosResult> {
-  if (!/^\d+$/.test(callId)) return { ok: false, status: 404, error: "Çağrı bulunamadı." };
+  if (!/^\d{1,18}$/.test(callId)) return { ok: false, status: 404, error: "Çağrı bulunamadı." };
   const db = await getDb();
   // Maçın organizatörü bu oyuncuyu engellediyse çağrıya yanıt veremez (src/lib/safety.ts)
   const [call] = await db.query<{ match_id: string }>("SELECT match_id FROM sos_calls WHERE id = $1", [callId]);
@@ -141,7 +146,12 @@ export async function answerSos(callId: string, playerId: string): Promise<Answe
     return {
       ok: false,
       status: 409,
-      error: err.reason === "already_joined" ? "Zaten bu maçın kadrosundasın." : "Maç doldu, yerin başkası tarafından alındı.",
+      error:
+        err.reason === "already_joined"
+          ? "Zaten bu maçın kadrosundasın."
+          : err.reason === "started"
+            ? MATCH_STARTED_ERROR
+            : "Maç doldu, yerin başkası tarafından alındı.",
     };
   }
   if (!claimed) return { ok: false, status: 409, error: "Bu çağrıya başka bir oyuncu yanıt verdi ya da süresi doldu." };

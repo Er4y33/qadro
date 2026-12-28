@@ -1,7 +1,7 @@
 import "server-only";
 import { getDb } from "./db";
 import { reliabilityScore, resolveAttendanceCounts } from "./gamification";
-import { joinMatch, logEvent } from "./matches";
+import { joinMatch, logEvent, MATCH_STARTED_ERROR } from "./matches";
 
 /*
  * Onaylı katılım ("İstekleri Yönet" ve "Onaylanan Kadro" ekranları).
@@ -135,6 +135,7 @@ export async function decideRequest(matchId: string, viewerId: string, playerId:
   if (decision === "approve") {
     const slot = request.position && request.x !== null && request.y !== null ? { position: request.position, x: request.x, y: request.y } : undefined;
     const joined = await joinMatch(matchId, playerId, slot);
+    if (joined === "started") return { ok: false, status: 409, error: MATCH_STARTED_ERROR };
     if (joined === "full") return { ok: false, status: 409, error: "Kadro dolu. Önce birini çıkar ya da isteği reddet." };
   }
   await db.query("UPDATE join_requests SET status = $3, decided_at = now() WHERE match_id = $1 AND player_id = $2", [
@@ -152,6 +153,8 @@ export async function removeParticipant(matchId: string, viewerId: string, playe
   if (!check.ok) return check;
   if (playerId === viewerId) return { ok: false, status: 409, error: "Organizatör kendini kadrodan çıkaramaz." };
   const db = await getDb();
+  const started = await db.query("SELECT 1 FROM matches WHERE id = $1 AND starts_at <= now()", [matchId]);
+  if (started.length > 0) return { ok: false, status: 409, error: MATCH_STARTED_ERROR };
   const deleted = await db.query("DELETE FROM match_participants WHERE match_id = $1 AND player_id = $2 RETURNING player_id", [matchId, playerId]);
   if (deleted.length === 0) return { ok: false, status: 404, error: "Oyuncu kadroda değil." };
   // Çıkarılan oyuncunun isteği varsa reddedildi sayılır: tekrar istek atıp organizatörü rahatsız edemez

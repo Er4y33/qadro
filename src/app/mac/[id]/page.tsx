@@ -28,6 +28,9 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   const joined = match.participants.some((p) => p.id === viewer.id);
   const isOrganizer = match.organizer.id === viewer.id;
   const openSlots = match.capacity - match.joined;
+  const started = new Date(match.startsAt).getTime() <= Date.now();
+  // Kuralın kendisi sunucuda (src/lib/sos.ts → createSos); burada yalnızca kullanılamayacak düğme gizlenir
+  const canCallSos = openSlots > 0 && !started && (isOrganizer || !match.requiresApproval);
   const [requestStatus, requests, invite] = await Promise.all([
     joined ? null : getRequestStatus(match.id, viewer.id),
     isOrganizer ? listRequests(match.id, viewer.id) : null,
@@ -146,7 +149,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
                 </span>
               )}
               {Array.from({ length: Math.min(Math.max(0, openSlots), 4) }).map((_, i) =>
-                !joined ? (
+                !joined && !started ? (
                   <Link
                     key={i}
                     href={`/mac/${match.id}/dizilim`}
@@ -161,7 +164,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
               )}
             </div>
 
-            {openSlots > 0 && (
+            {canCallSos && (
               <Link
                 href={`/sos?mac=${match.id}`}
                 className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-danger/50 bg-danger/10 px-4 py-3"
@@ -184,6 +187,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
               joined={joined}
               isOrganizer={isOrganizer}
               full={openSlots <= 0}
+              started={started}
               requiresApproval={match.requiresApproval}
               requestStatus={requestStatus}
               pendingRequests={pendingRequests}
