@@ -1,11 +1,11 @@
 import "server-only";
 import { getDb } from "./db";
-import { XP_REWARDS } from "./gamification";
-import { getMatch, joinMatch, logEvent } from "./matches";
+import { getMatch, joinInTransaction, logEvent, type JoinResult } from "./matches";
 import { POSITIONS } from "./sports";
 import { BLOCKED_JOIN_ERROR, blockedByOrganizer } from "./safety";
 import { getVenue } from "./venues";
 import type { Sport } from "./types";
+import { addSosXp } from "./xp";
 
 /*
  * S.O.S (Joker) çağrıları.
@@ -13,7 +13,7 @@ import type { Sport } from "./types";
  * Akış: Kadrodaki bir oyuncu, eksik kalan maç için mevki seçip çağrı açar → çağrı, kadroda olmayan
  * oyuncuların Bildirimler ekranına düşer → ilk kabul eden kadroya eklenir ve çağrı kapanır.
  *
- * Oyunlaştırma: Yanıt veren oyuncu +40 XP kazanır ve "Kurtarıcı" başarımına ilerler
+ * Oyunlaştırma: Yanıt veren oyuncu +40 XP kazanır (maç başına bir kez); ilk yanıtta "İlk Yardım", beşincide "Kurtarıcı" rozeti gelir
  * (Malone ve Lepper: iş birliği; Hexad: Philanthropist). Yanıt süresi panelde ölçülür (D6, 1. adım).
  */
 
@@ -102,42 +102,54 @@ export type AnswerSosResult =
   | { ok: true; matchId: string; xp: number }
   | { ok: false; status: 403 | 404 | 409; error: string };
 
+/** İşlemi geri almak için fırlatılır; dışarıda yakalanıp normal bir 409 yanıtına çevrilir */
+class JoinFailed extends Error {
+  constructor(readonly reason: Exclude<JoinResult, "joined">) {
+    super(reason);
+  }
+}
+
 /**
- * Çağrıyı kabul eder. Çağrı önce tek SQL cümlesiyle "sahiplenilir" (answered_by IS NULL koşulu);
- * böylece iki oyuncu aynı anda kabul ederse yalnızca biri kazanır. Kadroya eklenemezse sahiplik geri alınır.
+ * Çağrıyı kabul eder: çağrıyı sahiplenme, kadroya girme ve XP tek işlemde (transaction) yapılır; biri olmazsa hiçbiri olmaz.
+ * Çağrı tek SQL cümlesiyle "sahiplenilir" (answered_by IS NULL koşulu); böylece iki oyuncu aynı anda kabul ederse yalnızca biri kazanır.
+ * XP maç başına bir kez verilir: kabul et → ayrıl → yeni çağrıyı kabul et döngüsü ikinci kez puan getirmez.
  */
 export async function answerSos(callId: string, playerId: string): Promise<AnswerSosResult> {
   if (!/^\d+$/.test(callId)) return { ok: false, status: 404, error: "Çağrı bulunamadı." };
   const db = await getDb();
   // Maçın organizatörü bu oyuncuyu engellediyse çağrıya yanıt veremez (src/lib/safety.ts)
   const [call] = await db.query<{ match_id: string }>("SELECT match_id FROM sos_calls WHERE id = $1", [callId]);
-  if (call && (await blockedByOrganizer(call.match_id, playerId))) return { ok: false, status: 403, error: BLOCKED_JOIN_ERROR };
-  const [claimed] = await db.query<{ match_id: string; created_at: Date; created_by: string }>(
-    `UPDATE sos_calls SET answered_by = $2, answered_at = now()
-     WHERE id = $1 AND answered_by IS NULL AND expires_at > now() AND created_by <> $2
-     RETURNING match_id, created_at, created_by`,
-    [callId, playerId],
-  );
-  if (!claimed) {
-    const exists = await db.query("SELECT 1 FROM sos_calls WHERE id = $1", [callId]);
-    return exists.length === 0
-      ? { ok: false, status: 404, error: "Çağrı bulunamadı." }
-      : { ok: false, status: 409, error: "Bu çağrıya başka bir oyuncu yanıt verdi ya da süresi doldu." };
-  }
+  if (!call) return { ok: false, status: 404, error: "Çağrı bulunamadı." };
+  if (await blockedByOrganizer(call.match_id, playerId)) return { ok: false, status: 403, error: BLOCKED_JOIN_ERROR };
 
-  const joined = await joinMatch(claimed.match_id, playerId);
-  if (joined !== "joined") {
-    await db.query("UPDATE sos_calls SET answered_by = NULL, answered_at = NULL WHERE id = $1", [callId]);
+  let claimed: { match_id: string; created_at: Date; xp: number } | null;
+  try {
+    claimed = await db.transaction(async (tx) => {
+      const [row] = await tx.query<{ match_id: string; created_at: Date }>(
+        `UPDATE sos_calls SET answered_by = $2, answered_at = now()
+         WHERE id = $1 AND answered_by IS NULL AND expires_at > now() AND created_by <> $2
+         RETURNING match_id, created_at`,
+        [callId, playerId],
+      );
+      if (!row) return null;
+      const joined = await joinInTransaction(tx, row.match_id, playerId);
+      if (joined !== "joined") throw new JoinFailed(joined);
+      return { ...row, xp: await addSosXp(tx, playerId, row.match_id) };
+    });
+  } catch (err) {
+    if (!(err instanceof JoinFailed)) throw err;
     return {
       ok: false,
       status: 409,
-      error: joined === "already_joined" ? "Zaten bu maçın kadrosundasın." : "Maç doldu, yerin başkası tarafından alındı.",
+      error: err.reason === "already_joined" ? "Zaten bu maçın kadrosundasın." : "Maç doldu, yerin başkası tarafından alındı.",
     };
   }
+  if (!claimed) return { ok: false, status: 409, error: "Bu çağrıya başka bir oyuncu yanıt verdi ya da süresi doldu." };
 
+  await logEvent(playerId, "match_joined", claimed.match_id);
   const responseSeconds = Math.round((Date.now() - new Date(claimed.created_at).getTime()) / 1000);
   await logEvent(playerId, "sos_answered", claimed.match_id, { callId: Number(callId), responseSeconds });
-  return { ok: true, matchId: claimed.match_id, xp: XP_REWARDS.sosAnswered };
+  return { ok: true, matchId: claimed.match_id, xp: claimed.xp };
 }
 
 /** Çağrının ulaşacağı oyuncu sayısı: maçın kadrosunda olmayan herkes (listOpenSos ile aynı kural) */

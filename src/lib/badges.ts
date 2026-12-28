@@ -46,6 +46,10 @@ export interface BadgeDefinition {
   target: number;
 }
 
+/**
+ * Başlangıç rozetleri: badges tablosuna bir kez eklenir (seedBadges). Profil tanımları tablodan okur;
+ * yönetici panelinde hedefi değiştirilen ya da yeni eklenen rozet kod değişmeden çalışır.
+ */
 export const BADGES: BadgeDefinition[] = [
   {
     id: "ilk-duduk",
@@ -119,6 +123,15 @@ export const BADGES: BadgeDefinition[] = [
     stat: "mvpAwards",
     target: 10,
   },
+  {
+    id: "ilk-yardim",
+    name: "İlk Yardım",
+    description: "İlk kez bir S.O.S çağrısına yanıt verip kadroya gir.",
+    icon: "LifeBuoy",
+    hexad: "Philanthropist",
+    stat: "sosAnswered",
+    target: 1,
+  },
 ];
 
 export interface BadgeProgress extends BadgeDefinition {
@@ -127,8 +140,8 @@ export interface BadgeProgress extends BadgeDefinition {
 }
 
 /** Oyuncunun istatistiklerine göre her rozetin durumunu hesaplar. */
-export function evaluateBadges(stats: PlayerStats): BadgeProgress[] {
-  return BADGES.map((badge) => {
+export function evaluateBadges(stats: PlayerStats, badges: BadgeDefinition[] = BADGES): BadgeProgress[] {
+  return badges.map((badge) => {
     const value = stats[badge.stat];
     return {
       ...badge,

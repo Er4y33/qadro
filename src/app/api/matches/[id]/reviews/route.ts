@@ -3,11 +3,13 @@ import { apiError, parseBody } from "@/lib/api";
 import { ReviewsSchema } from "@/lib/schemas";
 import { getViewer } from "@/lib/auth";
 import { submitReviews } from "@/lib/reviews";
+import { withRewards } from "@/lib/rewards";
 import { unauthorized } from "@/lib/session";
 
 /**
  * POST /api/matches/:id/reviews → maç sonu "Takımı Değerlendir"
  * Gövde: { reviews: [{ playerId, attended: true|false, praiseId: "taktiksel" | null }], mvpId?: "oguz" | null }
+ * Yanıt: { xp, totalXp, level, levelUp, newBadges }
  *
  * 201 Created · 400 gövde hatalı · 401 giriş yok
  * 403 Forbidden: bu maçın oyuncusu değilsin (giriş yapmışsın ama yetkin yok)
@@ -21,7 +23,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const parsed = await parseBody(request, ReviewsSchema);
   if (!parsed.ok) return parsed.response;
 
-  const result = await submitReviews(id, viewer.id, parsed.value.reviews, parsed.value.mvpId);
+  const { reviews, mvpId } = parsed.value;
+  const { result, rewards } = await withRewards(viewer.id, () => submitReviews(id, viewer.id, reviews, mvpId));
   if (!result.ok) return apiError(result.status, result.error);
-  return NextResponse.json({ xp: result.xp }, { status: 201 });
+  return NextResponse.json({ xp: result.xp, ...rewards }, { status: 201 });
 }

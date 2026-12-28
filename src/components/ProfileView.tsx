@@ -19,7 +19,6 @@ import { LogoutButton } from "./LogoutButton";
 import { BadgeGrid } from "./BadgeGrid";
 import { BackButton } from "./BackButton";
 import { ShareButton } from "./ShareButton";
-import { evaluateBadges } from "@/lib/badges";
 import { levelFromXp, reliabilityTier, XP_REWARDS } from "@/lib/gamification";
 import type { Profile } from "@/lib/players";
 
@@ -44,7 +43,7 @@ export function ProfileView({
   isAdmin?: boolean;
 }) {
   const { level, current, needed } = levelFromXp(profile.totalXp);
-  const badges = evaluateBadges(profile.stats);
+  const { badges } = profile;
   const earned = badges.filter((b) => b.earned);
 
   return (

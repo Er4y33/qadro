@@ -1,6 +1,7 @@
 import "server-only";
 import { applyMigrations } from "./migrations";
 import { seed } from "./seed";
+import { backfillXp } from "../xp";
 
 /**
  * Veritabanı bağlantısı.
@@ -139,6 +140,7 @@ async function init(): Promise<Db> {
   const db = await createDb();
   await prepareSchema(db); // Yerelde tablolar yoksa ya da yeni migration varsa uygular
   await seed(db); // Tablolar boşsa örnek verileri ekler
+  await backfillXp(db); // Puan geçmişinde eksik kalan XP satırlarını tamamlar
   return db;
 }
 

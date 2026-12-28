@@ -339,7 +339,7 @@ model UserEvent {
 
 /// Puan geçmişi: kazanılan her XP bir satırdır. Toplam XP = amount toplamı; haftalık/sezonluk sıralama created_at'ten.
 /// action: matchAttended, onTime, ratedOthers, sosAnswered, mvp (src/lib/gamification.ts → XP_REWARDS); adjustment = yönetici düzeltmesi.
-/// refKey aynı kazancın iki kez yazılmasını önler (ör. "match:<id>" ya da "sos:<id>").
+/// refKey aynı kazancın iki kez yazılmasını önler: "match:<id>". Her eylem bir maçta en fazla bir kez puan getirir (src/lib/xp.ts).
 model XpTransaction {
   id        BigInt   @id @default(autoincrement())
   playerId  String   @map("player_id")

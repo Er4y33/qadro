@@ -47,7 +47,7 @@ Marczewski'nin **Hexad** modeline göre Qadro kullanıcıları ve onlara hitap e
 |---|---|---|
 | **Achiever** (Başarıcı) | Ustalık, ilerleme | Seviye, "Demir Adam" rozeti |
 | **Socialiser** (Sosyalleşen) | Aidiyet, ilişki | Takım sohbeti, "Organizatör" ve "Adil Oyuncu" rozetleri |
-| **Philanthropist** (Yardımsever) | Anlam, yardım etmek | S.O.S sistemi, "Kurtarıcı" rozeti |
+| **Philanthropist** (Yardımsever) | Anlam, yardım etmek | S.O.S sistemi, "İlk Yardım" ve "Kurtarıcı" rozetleri |
 | **Free Spirit** (Özgür Ruh) | Özerklik, keşif | Harita, "Saha Kaşifi" ve "Çok Yönlü" rozetleri |
 | **Player** (Oyuncu) | Ödül | MVP seçimi, sezon sonu sıralaması |
 | **Disruptor** (Bozucu) | Değişim, sınırları zorlamak | Kötüye kullanım bildirimi, değerlendirme sistemi |
@@ -104,9 +104,9 @@ Hunicke, LeBlanc ve Zubek'in **MDA** (Mekanik – Dinamik – Estetik) çerçeve
 |---|---|---|---|---|
 | **1** | XP ve seviye | Maça gelmek | ÖBK: **yetkinlik** | ✅ Kodda (`src/lib/gamification.ts`) |
 | **2** | Güvenilirlik (Qadro Puanı) | Gelmek, zamanında gelmek | ÖBK: **ilişkisellik**, güven | ✅ Veritabanındaki oylardan hesaplanıyor (`src/lib/reviews.ts → getReputation`) |
-| **3** | Rozetler (8 adet) | Davranış çeşitliliği | Hexad, hedef belirleme | ✅ Kodda (`src/lib/badges.ts`, profil ekranı) |
+| **3** | Rozetler (9 adet) | Davranış çeşitliliği | Hexad, hedef belirleme | ✅ Çalışıyor: tanımlar `badges`, kazanılanlar `user_badges` tablosunda; yönetici panelinden düzenlenir (`src/lib/player-badges.ts`) |
 | **4** | Takımı Değerlendir: Geldi/Gelmedi + övgüler | Gelmek, değerlendirmek | ÖBK: ilişkisellik; Malone ve Lepper: **tanınma** | ✅ Çalışıyor: oylar `match_reviews` tablosuna kaydediliyor, övgüler profilde sayılarıyla görünüyor, "Adil Oyuncu" başarımı ilerliyor |
-| **5** | S.O.S (Joker) sistemi | Son dakika eksiğini kapatmak | Malone ve Lepper: **iş birliği** | ✅ Çalışıyor: çağrı `sos_calls` tablosuna kaydediliyor, kadroda olmayan oyuncuların Bildirimler ekranına düşüyor, ilk kabul eden kadroya giriyor (+40 XP, Kurtarıcı) (`src/lib/sos.ts`) |
+| **5** | S.O.S (Joker) sistemi | Son dakika eksiğini kapatmak | Malone ve Lepper: **iş birliği** | ✅ Çalışıyor: çağrı `sos_calls` tablosuna kaydediliyor, kadroda olmayan oyuncuların Bildirimler ekranına düşüyor, ilk kabul eden kadroya giriyor (maç başına bir kez +40 XP; ilk yanıtta İlk Yardım, beşincide Kurtarıcı rozeti) (`src/lib/sos.ts`) |
 | **2a** | Zamanında gelme (+15 XP) ve "Demir Adam" serisi | Zamanında gelmek | ÖBK: yetkinlik | ✅ Değerlendirmede "Geç kaldı" oyu; çoğunluk geç kaldı demezse zamanında sayılır (`resolveOnTime`, `onTimeStreak`) |
 | **6** | Şehrin En İyileri (şehir sıralaması) | Topluluk içi rekabet | Akış (Flow), ulaşılabilir zorluk | ✅ Takım arkadaşlarının oylarından hesaplanıyor (`src/lib/leaderboard-data.ts`, `/siralama`, ISR) |
 | **6c** | Onaylı katılım ("İstekleri Yönet") | Gelmeyen oyuncu riskini azaltmak | D6 hedef davranışı; Hexad: Disruptor'ı sınırlama | ✅ Organizatör istekleri güvenilirlik ve gelmediği maç sayısına bakarak onaylar (`src/lib/requests.ts`) |

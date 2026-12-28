@@ -1,8 +1,12 @@
 import "server-only";
 import { getDb } from "./db";
 import { seedApprovalDemo, seedTeams } from "./db/seed";
+import { DEMO_PLAYER_ID } from "./demo-ids";
+import { awardBadges } from "./player-badges";
+import { getPlayerStats } from "./players";
 import { syncLevels } from "./progress";
 import { praisesFor } from "./praise";
+import { backfillXp } from "./xp";
 
 /*
  * Rehberli demo turu için örnek veri.
@@ -35,6 +39,8 @@ const SEVEN: Lineup = [
 
 export async function resetDemo(now = new Date()) {
   const db = await getDb();
+  // Maç silinince puan geçmişi satırı kalır (ON DELETE SET NULL); silinmezse yeni kurulan maçın XP'si eski tarihle kalırdı
+  await db.query("DELETE FROM xp_transactions WHERE ref_key LIKE 'match:demo-%' OR ref_key = 'match:atahan-pazar-maci'");
   await db.query("DELETE FROM matches WHERE id LIKE 'demo-%' OR id = 'atahan-pazar-maci'");
   await seedApprovalDemo(db);
   await seedTeams(db); // silinmişse örnek takımlar ve davet geri gelir
@@ -184,5 +190,10 @@ export async function resetDemo(now = new Date()) {
     "INSERT INTO sos_calls (match_id, position, created_by, created_at, expires_at) VALUES ($1, 'Kaleci', 'mert', $2, $3)",
     [sos, new Date(now.getTime() - 4 * 60_000).toISOString(), startsAt.toISOString()],
   );
+  await backfillXp(db);
   await syncLevels();
+
+  // Demo oyuncusunun rozetleri baştan hesaplanır: turda S.O.S'u kabul edince "İlk Yardım" yeniden kazanılabilsin
+  await db.query("DELETE FROM user_badges WHERE player_id = $1", [DEMO_PLAYER_ID]);
+  await awardBadges(DEMO_PLAYER_ID, await getPlayerStats(DEMO_PLAYER_ID));
 }

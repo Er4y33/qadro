@@ -4,7 +4,6 @@ import { cn } from "@/components/ui";
 import { MarkAllRead } from "@/components/MarkAllRead";
 import { listNotifications, type Notification, type NotificationKind } from "@/lib/notifications";
 import { SosInbox } from "@/components/SosInbox";
-import { BADGES } from "@/lib/badges";
 import { getProfile } from "@/lib/players";
 import { requireViewer } from "@/lib/session";
 import { listOpenSos } from "@/lib/sos";
@@ -22,7 +21,9 @@ export default async function NotificationsPage() {
   const [calls, profile, notifications] = await Promise.all([listOpenSos(viewer.id), getProfile(viewer), listNotifications(viewer.id)]);
   const fresh = notifications.filter((n) => n.unread);
   const old = notifications.filter((n) => !n.unread).slice(0, 15);
-  const rescuer = BADGES.find((b) => b.id === "kurtarici")!;
+  // Sıradaki S.O.S rozeti: önce "İlk Yardım", sonra "Kurtarıcı" (hedefler yönetici panelinden değişebilir)
+  const sosBadges = profile.badges.filter((b) => b.stat === "sosAnswered").sort((a, b) => a.target - b.target);
+  const nextBadge = sosBadges.find((b) => !b.earned) ?? sosBadges.at(-1);
   return (
     <main className="flex-1 px-5 pt-5 pb-10">
       <header className="grid grid-cols-[40px_1fr_40px] items-center">
@@ -36,7 +37,7 @@ export default async function NotificationsPage() {
       <h2 className="mt-8 mb-3 flex items-center gap-2 text-xs font-bold tracking-wide text-muted">
         S.O.S ÇAĞRILARI <span className="rounded-md bg-danger/15 px-1.5 text-danger">{calls.length}</span>
       </h2>
-      <SosInbox calls={calls} rescuerProgress={{ current: profile.stats.sosAnswered, target: rescuer.target }} />
+      <SosInbox calls={calls} nextBadge={nextBadge && { name: nextBadge.name, current: nextBadge.current, target: nextBadge.target }} />
 
       <h2 className="mt-8 mb-3 flex items-center gap-2 text-xs font-bold tracking-wide text-muted">
         YENİ <span className="rounded-md bg-primary/15 px-1.5 text-primary">{fresh.length}</span>

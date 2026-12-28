@@ -15,11 +15,14 @@ function startsIn(iso: string) {
   return `Başlamasına ${hours} sa ${minutes % 60} dk var`;
 }
 
+/** S.O.S yanıtlarıyla ilerleyen sıradaki rozet */
+type NextBadge = { name: string; current: number; target: number };
+
 /**
  * Açık S.O.S çağrıları (veritabanından). "Kabul Et" → POST /api/sos/:id/answer → oyuncu kadroya eklenir.
  * Hook modelindeki tetikleyicinin (bildirim) eyleme dönüştüğü yer.
  */
-export function SosInbox({ calls, rescuerProgress }: { calls: OpenSosCall[]; rescuerProgress: { current: number; target: number } }) {
+export function SosInbox({ calls, nextBadge }: { calls: OpenSosCall[]; nextBadge?: NextBadge }) {
   if (calls.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">
@@ -30,14 +33,14 @@ export function SosInbox({ calls, rescuerProgress }: { calls: OpenSosCall[]; res
   return (
     <ul className="space-y-3">
       {calls.map((call) => (
-        <SosCard key={call.id} call={call} rescuerProgress={rescuerProgress} />
+        <SosCard key={call.id} call={call} nextBadge={nextBadge} />
       ))}
     </ul>
   );
 }
 
-function SosCard({ call, rescuerProgress }: { call: OpenSosCall; rescuerProgress: { current: number; target: number } }) {
-  const [state, setState] = useState<"open" | "accepted">("open");
+function SosCard({ call, nextBadge }: { call: OpenSosCall; nextBadge?: NextBadge }) {
+  const [reward, setReward] = useState<{ xp: number; newBadges: { name: string }[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -45,22 +48,33 @@ function SosCard({ call, rescuerProgress }: { call: OpenSosCall; rescuerProgress
     startTransition(async () => {
       setError(null);
       const res = await fetch(`/api/sos/${call.id}/answer`, { method: "POST" });
-      if (res.status === 201) setState("accepted");
+      if (res.status === 201) setReward(await res.json());
       else setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Çağrı kabul edilemedi.");
     });
 
-  if (state === "accepted") {
-    const next = Math.min(rescuerProgress.current + 1, rescuerProgress.target);
+  if (reward) {
     return (
       <li className="rounded-2xl border-2 border-primary/60 bg-primary/10 p-4" aria-live="polite">
         <p className="flex items-center gap-2 font-bold text-primary">
           <LifeBuoy size={18} /> Kadroya eklendin!
         </p>
         <p className="mt-1 text-sm">
-          {call.matchTitle} maçında seni bekliyorlar. <span className="font-bold text-primary">+40 XP</span> · Kurtarıcı başarımı{" "}
-          <span className="font-semibold">
-            {next} / {rescuerProgress.target}
-          </span>
+          {call.matchTitle} maçında seni bekliyorlar.
+          {reward.xp > 0 && <span className="font-bold text-primary"> +{reward.xp} XP</span>}
+          {reward.newBadges.length > 0 ? (
+            <span className="font-semibold text-warning"> · Yeni rozet: {reward.newBadges.map((b) => b.name).join(", ")}</span>
+          ) : (
+            reward.xp > 0 &&
+            nextBadge && (
+              <>
+                {" "}
+                · {nextBadge.name} başarımı{" "}
+                <span className="font-semibold">
+                  {Math.min(nextBadge.current + 1, nextBadge.target)} / {nextBadge.target}
+                </span>
+              </>
+            )
+          )}
         </p>
         <Link href={`/mac/${call.matchId}`} className="mt-3 inline-block rounded-lg bg-primary px-4 py-1.5 text-xs font-bold text-on-primary">
           Maça Git

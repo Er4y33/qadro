@@ -14,7 +14,7 @@ const MECHANICS = [
   { name: "Güvenilirlik", note: "En az 3 oy ve çoğunlukla verilen Geldi/Gelmedi kararı" },
   { name: "Övgüler ve MVP", note: "Takım arkadaşından tanınma; MVP için en az 2 oy" },
   { name: "S.O.S çağrısı", note: "Veritabanında, ilk kabul eden kadroya girer" },
-  { name: "Rozetler", note: "8 başarım, her biri bir hedef davranışa bağlı" },
+  { name: "Rozetler", note: "9 başarım, her biri bir hedef davranışa bağlı" },
   { name: "Haftalık seri", note: "Kayıp korkusu yaratmayan, bilgilendirici seri" },
   { name: "Sezonlar", note: "Üç ayda bir sıfırlanan sezon XP'si ve sıralaması" },
   { name: "Ölçüm paneli", note: "Gelmeme oranı, S.O.S yanıt süresi, katılım" },
