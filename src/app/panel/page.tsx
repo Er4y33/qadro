@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Activity, CalendarCheck, Crown, Flame, Handshake, LifeBuoy, Percent, UserX, Users } from "lucide-react";
+import { Activity, CalendarCheck, Percent, Users } from "lucide-react";
+import { GamificationMetricsSection, Kpi } from "@/components/GamificationMetrics";
 import { ScreenHeader, SectionTitle } from "@/components/ui";
 import { getDashboard, getGamificationMetrics } from "@/lib/dashboard";
 import { requireAdmin } from "@/lib/session";
@@ -47,32 +48,7 @@ export default async function DashboardPage() {
           <Kpi icon={Percent} value={`%${data.kpis.avgFill}`} label="Ortalama doluluk" />
         </section>
 
-        {/* Oyunlaştırmanın işe yarayıp yaramadığı: D6'nın 1. adımında tanımlanan ölçütler */}
-        <section aria-label="Oyunlaştırma ölçütleri">
-          <SectionTitle>Oyunlaştırma Ölçütleri</SectionTitle>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5 lg:gap-4">
-            <Kpi
-              icon={UserX}
-              value={game.noShowRate === null ? "–" : `%${game.noShowRate}`}
-              label={`Gelmeme oranı (${game.decidedAttendances} kesin, ${game.pendingAttendances} oy bekliyor)`}
-            />
-            <Kpi
-              icon={LifeBuoy}
-              value={game.sos.avgResponseMinutes === null ? "–" : `${game.sos.avgResponseMinutes.toLocaleString("tr-TR")} dk`}
-              label={`S.O.S yanıt süresi (${game.sos.answered} / ${game.sos.total} çağrı yanıtlandı)`}
-            />
-            <Kpi
-              icon={Handshake}
-              value={game.reviewParticipation === null ? "–" : `%${game.reviewParticipation}`}
-              label="Maç sonu değerlendirme katılımı"
-            />
-            <Kpi icon={Crown} value={game.mvpVotes} label="MVP oyu" />
-            <Kpi icon={Flame} value={game.activeStreaks} label="2+ haftalık serisi süren oyuncu" />
-          </div>
-          <p className="mt-2 text-xs text-muted">
-            Hedef: gelmeme oranını düşürmek ve S.O.S yanıt süresini kısaltmak. Gelmeme kararı en az 3 oy ve çoğunlukla verilir.
-          </p>
-        </section>
+        <GamificationMetricsSection metrics={game} />
 
         <section>
           <SectionTitle>Günlük Etkinlik (son 14 gün)</SectionTitle>
@@ -202,16 +178,6 @@ export default async function DashboardPage() {
         </div>
       </div>
     </main>
-  );
-}
-
-function Kpi({ icon: Icon, value, label }: { icon: typeof Users; value: React.ReactNode; label: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface p-4">
-      <Icon size={18} className="text-muted" />
-      <p className="mt-2 text-3xl font-bold tabular-nums">{value}</p>
-      <p className="text-xs text-muted">{label}</p>
-    </div>
   );
 }
 

@@ -61,7 +61,7 @@ export function filterMatches(matches: Match[], f: MatchFilters, ctx: { now: Dat
       (f.sport === "all" || m.sport === f.sport) &&
       matchesDate(new Date(m.startsAt), f.date, ctx.now) &&
       (f.maxPrice === null || m.pricePerPerson <= f.maxPrice) &&
-      (!f.openOnly || m.joined < m.capacity) &&
+      (!f.openOnly || (!m.started && m.joined < m.capacity)) &&
       (!f.myLevel || m.minLevel <= ctx.viewerLevel),
   );
 }

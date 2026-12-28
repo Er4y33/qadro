@@ -70,6 +70,7 @@ function toMatch(row: MatchRow, participants: ParticipantRow[], organizer: Playe
   const venue = getVenue(row.venue_id);
   const startsAt = new Date(row.starts_at);
   const hoursLeft = (startsAt.getTime() - Date.now()) / 3_600_000;
+  const started = hoursLeft <= 0;
   const lineup: LineupSlot[] = participants
     .filter((p) => p.position && p.x !== null && p.y !== null)
     .map((p) => ({ player: toPlayer(p), position: p.position!, overall: p.overall, x: p.x!, y: p.y! }));
@@ -90,7 +91,8 @@ function toMatch(row: MatchRow, participants: ParticipantRow[], organizer: Playe
     pricePerPerson: row.price,
     capacity: row.capacity,
     joined: participants.length,
-    tag: hoursLeft < 24 && participants.length < row.capacity ? "acil" : "yeni",
+    tag: !started && hoursLeft < 24 && participants.length < row.capacity ? "acil" : "yeni",
+    started,
     minLevel: row.min_level,
     organizer: toPlayer(organizer),
     participants: participants.map(toPlayer),
@@ -118,14 +120,14 @@ async function hydrate(rows: MatchRow[], participantRows: ParticipantRow[]): Pro
 }
 
 /**
- * Akışta görünen maçlar: herkese açık olanlar + oyuncunun organizatörü ya da katılımcısı olduğu gizli maçlar.
- * Başlamasının üzerinden 3 saatten fazla geçen maçlar listelenmez.
+ * Akışta görünen maçlar: henüz başlamamış herkese açık maçlar + oyuncunun organizatörü ya da katılımcısı olduğu maçlar.
+ * Başlayan maça artık katılınamadığı için onu yalnızca kadrosu, başlamasından sonraki 3 saat boyunca görür.
  */
 export async function listMatches(viewerId: string): Promise<Match[]> {
   const db = await getDb();
   const visible = `
     m.starts_at > now() - interval '3 hours'
-    AND (m.is_public OR m.organizer_id = $1
+    AND ((m.is_public AND m.starts_at > now()) OR m.organizer_id = $1
          OR EXISTS (SELECT 1 FROM match_participants x WHERE x.match_id = m.id AND x.player_id = $1))`;
   const rows = await db.query<MatchRow>(`SELECT m.* FROM matches m WHERE ${visible} ORDER BY m.starts_at`, [viewerId]);
   const participants = await db.query<ParticipantRow>(

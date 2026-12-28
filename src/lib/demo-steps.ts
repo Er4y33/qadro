@@ -117,9 +117,9 @@ export const DEMO_STEPS: DemoStep[] = [
   },
   {
     id: "panel",
-    path: "/panel",
+    path: "/olcum",
     title: "Ölçüm: oyunlaştırma işe yarıyor mu?",
-    todo: "Üstteki Oyunlaştırma Ölçütleri'ne bak: gelmeme oranı, S.O.S yanıt süresi, değerlendirme katılımı. Az önceki S.O.S yanıtın burada ölçüldü.",
+    todo: "Oyunlaştırma Ölçütleri'ne bak: gelmeme oranı, S.O.S yanıt süresi, değerlendirme katılımı. Az önceki S.O.S yanıtın burada ölçüldü. Ayrıntılı panel yalnızca yönetici hesabında açılır.",
     mechanic: "Her eylem user_events tablosuna yazılır; D6'nın ilk adımındaki hedefler buradan izlenir.",
     theory: [
       { name: "D6 · Define ve Deploy", text: "Hedef davranışlar ölçülmeden oyunlaştırmanın başarısı bilinemez." },

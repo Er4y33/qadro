@@ -15,7 +15,8 @@ export default async function HomePage() {
   const viewer = await requireViewer();
   const [matches, notifications] = await Promise.all([listMatches(viewer.id), listNotifications(viewer.id)]);
   const unread = notifications.filter((n) => n.unread).length;
-  const missingPlayers = matches.reduce((sum, m) => sum + Math.max(0, m.capacity - m.joined), 0);
+  const open = matches.filter((m) => !m.started); // başlamış maç yalnızca kadrosuna görünür, sayılara girmez
+  const missingPlayers = open.reduce((sum, m) => sum + Math.max(0, m.capacity - m.joined), 0);
 
   return (
     <div className="px-5 pt-6 lg:mx-auto lg:max-w-6xl lg:px-10 lg:pt-10">
@@ -52,7 +53,7 @@ export default async function HomePage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl border border-line bg-surface p-4">
                 <MapPin size={18} className="text-muted" />
-                <p className="mt-2 text-3xl font-bold tabular-nums">{matches.length}</p>
+                <p className="mt-2 text-3xl font-bold tabular-nums">{open.length}</p>
                 <p className="text-xs text-muted">Açık maç</p>
               </div>
               <div className="rounded-2xl border border-line bg-surface p-4">

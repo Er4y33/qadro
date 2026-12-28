@@ -7,6 +7,9 @@ import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronUp, Compass, X } f
 import { DEMO_STEPS, DEMO_STORAGE_KEY } from "@/lib/demo-steps";
 import { cn } from "./ui";
 
+/** Tur bu sayfalarda gizlenir: /demo turu zaten anlatır, giriş ekranlarında ise kart formun düğmelerini kapatırdı */
+const HIDDEN_ON = ["/demo", "/giris", "/kayit", "/hosgeldin"];
+
 interface DemoState {
   step: number;
   collapsed: boolean;
@@ -56,7 +59,7 @@ export function DemoGuide() {
     };
   }, []);
 
-  if (!state || pathname === "/demo") return null;
+  if (!state || HIDDEN_ON.includes(pathname)) return null;
   const index = Math.min(Math.max(state.step, 0), DEMO_STEPS.length - 1);
   const step = DEMO_STEPS[index];
   const onStepScreen = pathname === step.path;
