@@ -25,7 +25,7 @@ export async function PATCH(request: Request) {
   return NextResponse.json({ ok: true });
 }
 
-/** DELETE /api/auth/me { password } → 204 hesap anonimleştirildi · 401 şifre hatalı · 403 demo hesabı */
+/** DELETE /api/auth/me { password } → 204 hesap anonimleştirildi · 401 şifre hatalı · 403 demo hesabı · 429 çok fazla hatalı deneme */
 export async function DELETE(request: Request) {
   const viewer = await getViewer();
   if (!viewer) return unauthorized();

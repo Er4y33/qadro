@@ -4,7 +4,7 @@
  * bildirimler ve oylardan hesaplanan şehir sıralaması.
  */
 import { describe, expect, it } from "vitest";
-import { authenticate, deleteAccount, loginBlocked, recordFailedLogin, registerPlayer, updateName, type Viewer } from "@/lib/auth";
+import { authenticate, clearFailedLogins, deleteAccount, registerPlayer, tryLogin, updateName, type Viewer } from "@/lib/auth";
 import { getMessages, listChats, sendMessage } from "@/lib/chat";
 import { getDb } from "@/lib/db";
 import { getCityLeaderboard } from "@/lib/leaderboard-data";
@@ -105,10 +105,11 @@ describe("Onaylı katılım (İstekleri Yönet)", () => {
 
 describe("Giriş deneme sınırı ve hesap ayarları", () => {
   it("aynı e-postaya 5 hatalı denemeden sonra giriş kilitlenir (API 429)", async () => {
-    expect(await loginBlocked("hedef@qadro.com", "1.1.1.1")).toBe(false);
-    for (let i = 0; i < 5; i++) await recordFailedLogin("Hedef@Qadro.com", `10.0.0.${i}`);
-    expect(await loginBlocked("hedef@qadro.com", "9.9.9.9")).toBe(true);
-    expect(await loginBlocked("baska@qadro.com", "9.9.9.9")).toBe(false);
+    for (let i = 0; i < 5; i++) expect(await tryLogin("Hedef@Qadro.com", `10.0.0.${i}`)).toBe(true);
+    expect(await tryLogin("hedef@qadro.com", "9.9.9.9")).toBe(false);
+    expect(await tryLogin("baska@qadro.com", "9.9.9.9")).toBe(true);
+    await clearFailedLogins("hedef@qadro.com"); // doğru şifre sayacı sıfırlar
+    expect(await tryLogin("hedef@qadro.com", "9.9.9.9")).toBe(true);
   });
 
   it("demo hesabının adı değiştirilemez ve silinemez (API 403)", async () => {

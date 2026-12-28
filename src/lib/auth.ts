@@ -118,20 +118,19 @@ export function validateRegistration(
 /** Yeni oyuncu oluşturur (Kullanım Koşulları kabul edilmiş olarak; onay validateRegistration'da zorunlu). E-posta kullanılıyorsa null döner (API 409 Conflict verir). */
 export async function registerPlayer(name: string, email: string, password: string): Promise<string | null> {
   const db = await getDb();
-  const taken = await db.query("SELECT 1 FROM players WHERE email = $1", [email]);
-  if (taken.length > 0) return null;
   const id = `u-${randomBytes(5).toString("hex")}`;
   const color = COLORS[randomBytes(1)[0] % COLORS.length];
-  await db.query(
+  // Tekrarı veritabanı engeller (e-posta UNIQUE): "önce bak, sonra ekle" aynı anda gelen iki kayıtta hata (500) verirdi
+  const created = await db.query(
     `INSERT INTO players (id, name, initials, color, level, rating, overall, email, password_hash, terms_accepted_at)
-     VALUES ($1, $2, $3, $4, 1, 4, 70, $5, $6, now())`,
+     VALUES ($1, $2, $3, $4, 1, 4, 70, $5, $6, now()) ON CONFLICT (email) DO NOTHING RETURNING id`,
     [id, name, initialsOf(name), color, email, await hashPassword(password)],
   );
+  if (created.length === 0) return null;
   await logEvent(id, "user_registered");
   return id;
 }
 
-/** E-posta ve şifre doğruysa oyuncu kimliğini döner, değilse null (API 401 verir). */
 /* ───────────── Giriş denemesi sınırı (rate limit) ───────────── */
 
 /** 15 dakikada aynı e-postaya en fazla 5, aynı IP adresinden en fazla 20 hatalı deneme */
@@ -139,29 +138,34 @@ export const LOGIN_WINDOW_MINUTES = 15;
 export const MAX_FAILS_PER_EMAIL = 5;
 export const MAX_FAILS_PER_IP = 20;
 
-/** Sınır aşıldıysa true: API 429 Too Many Requests döner, şifre hiç kontrol edilmez. */
-export async function loginBlocked(email: string, ip: string): Promise<boolean> {
+/**
+ * Denemeyi ÖNCE kaydeder, sonra sayar. @returns false: sınır aşıldı (API 429 döner, şifre hiç kontrol edilmez).
+ *
+ * Sıra önemli: şifre kontrolü (scrypt) yavaştır. Deneme kontrolden sonra kaydedilseydi aynı anda gönderilen
+ * 20 istek de sayacı "0" görüp sınırı geçerdi. Şimdi her istek kendinden öncekileri ve kendini görür.
+ * Reddedilen deneme silinir: ısrarla deneyen biri kilidin süresini uzatmaz.
+ */
+export async function tryLogin(email: string, ip: string): Promise<boolean> {
   const db = await getDb();
+  const [{ id }] = await db.query<{ id: string }>("INSERT INTO login_attempts (email, ip) VALUES ($1, $2) RETURNING id::text", [normalizeEmail(email), ip]);
   const [row] = await db.query<{ by_email: number; by_ip: number }>(
     `SELECT count(*) FILTER (WHERE email = $1)::int AS by_email,
             count(*) FILTER (WHERE ip = $2 AND $2 <> '')::int AS by_ip
      FROM login_attempts WHERE created_at > now() - make_interval(mins => $3)`,
     [normalizeEmail(email), ip, LOGIN_WINDOW_MINUTES],
   );
-  return row.by_email >= MAX_FAILS_PER_EMAIL || row.by_ip >= MAX_FAILS_PER_IP;
+  if (row.by_email <= MAX_FAILS_PER_EMAIL && row.by_ip <= MAX_FAILS_PER_IP) return true;
+  await db.query("DELETE FROM login_attempts WHERE id = $1", [id]);
+  return false;
 }
 
-export async function recordFailedLogin(email: string, ip: string) {
-  const db = await getDb();
-  await db.query("INSERT INTO login_attempts (email, ip) VALUES ($1, $2)", [normalizeEmail(email), ip]);
-}
-
-/** Başarılı girişte o e-postanın hatalı deneme sayacı sıfırlanır */
+/** Şifre doğruysa o e-postanın sayacı sıfırlanır (tryLogin'in kaydettiği deneme de silinir) */
 export async function clearFailedLogins(email: string) {
   const db = await getDb();
   await db.query("DELETE FROM login_attempts WHERE email = $1", [normalizeEmail(email)]);
 }
 
+/** E-posta ve şifre doğruysa oyuncu kimliğini döner, değilse null (API 401 verir). */
 export async function authenticate(email: string, password: string): Promise<string | null> {
   const db = await getDb();
   const [row] = await db.query<{ id: string; password_hash: string | null }>("SELECT id, password_hash FROM players WHERE email = $1", [
@@ -174,7 +178,23 @@ export async function authenticate(email: string, password: string): Promise<str
 
 /* ───────────── Hesap ayarları ───────────── */
 
-export type AccountResult = { ok: true } | { ok: false; status: 400 | 401 | 403; error: string };
+export type AccountResult = { ok: true } | { ok: false; status: 400 | 401 | 403 | 429; error: string };
+
+/**
+ * Oturumu açık oyuncunun şifresini yeniden sorar (şifre değiştirme, hesap silme). Girişle aynı sınır geçerlidir:
+ * açık unutulmuş ya da çalınmış bir oturumdan şifre tahmin edilemesin. Sayaç girişten ayrıdır, girişi kilitlemez.
+ */
+async function confirmPassword(viewer: Viewer, password: unknown, wrong: string): Promise<AccountResult> {
+  const key = `hesap:${viewer.id}`;
+  if (!(await tryLogin(key, ""))) return { ok: false, status: 429, error: `Çok fazla hatalı deneme. ${LOGIN_WINDOW_MINUTES} dakika sonra tekrar dene.` };
+  const db = await getDb();
+  const [row] = await db.query<{ password_hash: string | null }>("SELECT password_hash FROM players WHERE id = $1", [viewer.id]);
+  if (typeof password !== "string" || !row?.password_hash || !(await verifyPassword(password, row.password_hash))) {
+    return { ok: false, status: 401, error: wrong };
+  }
+  await clearFailedLogins(key);
+  return { ok: true };
+}
 
 /**
  * Demo hesaplarının (e-postasız örnek oyuncular ve demo kimlikleri) adı, şifresi ve varlığı herkes için ortak; değiştirilemez.
@@ -198,11 +218,9 @@ export async function updateName(viewer: Viewer, raw: unknown): Promise<AccountR
 export async function changePassword(viewer: Viewer, current: unknown, next: unknown, keepToken = ""): Promise<AccountResult> {
   if (isDemo(viewer)) return { ok: false, status: 403, error: "Demo hesabının şifresi yoktur." };
   if (typeof next !== "string" || next.length < 8 || next.length > 72) return { ok: false, status: 400, error: "Yeni şifre en az 8 karakter olmalı." };
+  const confirmed = await confirmPassword(viewer, current, "Mevcut şifre hatalı.");
+  if (!confirmed.ok) return confirmed;
   const db = await getDb();
-  const [row] = await db.query<{ password_hash: string }>("SELECT password_hash FROM players WHERE id = $1", [viewer.id]);
-  if (typeof current !== "string" || !(await verifyPassword(current, row.password_hash))) {
-    return { ok: false, status: 401, error: "Mevcut şifre hatalı." };
-  }
   await db.query("UPDATE players SET password_hash = $2 WHERE id = $1", [viewer.id, await hashPassword(next)]);
   await db.query("DELETE FROM sessions WHERE player_id = $1 AND token_hash <> $2", [viewer.id, sha256(keepToken)]);
   return { ok: true };
@@ -217,11 +235,9 @@ export async function changePassword(viewer: Viewer, current: unknown, next: unk
  */
 export async function deleteAccount(viewer: Viewer, password: unknown): Promise<AccountResult> {
   if (isDemo(viewer)) return { ok: false, status: 403, error: "Demo hesabı silinemez." };
+  const confirmed = await confirmPassword(viewer, password, "Şifre hatalı.");
+  if (!confirmed.ok) return confirmed;
   const db = await getDb();
-  const [row] = await db.query<{ password_hash: string }>("SELECT password_hash FROM players WHERE id = $1", [viewer.id]);
-  if (typeof password !== "string" || !(await verifyPassword(password, row.password_hash))) {
-    return { ok: false, status: 401, error: "Şifre hatalı." };
-  }
   await db.transaction(async (tx) => {
     await tx.query("DELETE FROM matches WHERE organizer_id = $1 AND starts_at > now()", [viewer.id]);
     await tx.query(
