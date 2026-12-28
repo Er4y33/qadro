@@ -16,7 +16,8 @@ import {
 import type { BadgeIcon, BadgeProgress } from "@/lib/badges";
 import { ProgressBar, cn } from "./ui";
 
-const ICONS: Record<BadgeIcon, LucideIcon> = {
+/** Rozet tanımındaki ikon adından lucide ikonuna eşleştirme (BadgeUnlocked da kullanır) */
+export const BADGE_ICONS: Record<BadgeIcon, LucideIcon> = {
   Flag,
   ShieldCheck,
   LifeBuoy,
@@ -41,7 +42,7 @@ export function BadgeGrid({ badges }: { badges: BadgeProgress[] }) {
 
       <ul className="grid grid-cols-4 gap-3">
         {badges.map((b) => {
-          const Icon = ICONS[b.icon];
+          const Icon = BADGE_ICONS[b.icon];
           return (
             <li key={b.id}>
               <button
