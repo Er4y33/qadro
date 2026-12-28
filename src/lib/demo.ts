@@ -1,5 +1,5 @@
 import "server-only";
-import { getDb } from "./db";
+import { getDb, type Tx } from "./db";
 import { seedApprovalDemo, seedTeams } from "./db/seed";
 import { DEMO_PLAYER_ID } from "./demo-ids";
 import { awardBadges } from "./player-badges";
@@ -37,15 +37,50 @@ const SEVEN: Lineup = [
   ["oguz", "Klc", 50, 88],
 ];
 
+/** Aynı anda iki sıfırlama birbirinin maçlarını ezmesin diye kullanılan kilidin numarası (yalnızca bu iş için) */
+const RESET_LOCK = 20261228;
+
 export async function resetDemo(now = new Date()) {
   const db = await getDb();
-  // Maç silinince puan geçmişi satırı kalır (ON DELETE SET NULL); silinmezse yeni kurulan maçın XP'si eski tarihle kalırdı
-  await db.query("DELETE FROM xp_transactions WHERE ref_key LIKE 'match:demo-%' OR ref_key = 'match:atahan-pazar-maci'");
-  await db.query("DELETE FROM matches WHERE id LIKE 'demo-%' OR id = 'atahan-pazar-maci'");
-  await seedApprovalDemo(db);
   await seedTeams(db); // silinmişse örnek takımlar ve davet geri gelir
 
-  const insertMatch = async (m: {
+  /*
+   * Silme ve yeniden kurma tek işlemdedir: turu izleyen kimse yarım kalmış demo görmez.
+   * Kilit alınamazsa başka biri şu anda aynı sıfırlamayı yapıyordur; beklemek ya da hata vermek yerine onun kurduğu demo kullanılır.
+   */
+  const done = await db.transaction(async (tx) => {
+    const [{ locked }] = await tx.query<{ locked: boolean }>("SELECT pg_try_advisory_xact_lock($1) AS locked", [RESET_LOCK]);
+    if (locked) await rebuildDemo(tx, now);
+    return locked;
+  });
+  if (!done) return;
+  await syncLevels();
+
+  // Demo oyuncusunun rozetleri baştan hesaplanır: turda S.O.S'u kabul edince "İlk Yardım" yeniden kazanılabilsin
+  await db.query("DELETE FROM user_badges WHERE player_id = $1", [DEMO_PLAYER_ID]);
+  await awardBadges(DEMO_PLAYER_ID, await getPlayerStats(DEMO_PLAYER_ID));
+}
+
+/** Satırları tek INSERT ile ekler (satır başına ayrı sorgu yerine): işlem kısa sürer, kilit az tutulur */
+async function insertRows(tx: Tx, sql: string, rows: unknown[][]) {
+  const width = rows[0].length;
+  const values = rows.map((_, r) => `(${Array.from({ length: width }, (_, c) => `$${r * width + c + 1}`).join(", ")})`).join(", ");
+  await tx.query(`${sql} VALUES ${values} ON CONFLICT DO NOTHING`, rows.flat());
+}
+
+async function rebuildDemo(tx: Tx, now: Date) {
+  // Maç silinince puan geçmişi satırı kalır (ON DELETE SET NULL); silinmezse yeni kurulan maçın XP'si eski tarihle kalırdı
+  await tx.query("DELETE FROM xp_transactions WHERE ref_key LIKE 'match:demo-%' OR ref_key = 'match:atahan-pazar-maci'");
+  await tx.query("DELETE FROM matches WHERE id LIKE 'demo-%' OR id = 'atahan-pazar-maci'");
+  await seedApprovalDemo(tx);
+
+  // Satırlar önce listelerde toplanır, en sonda dört sorguyla eklenir
+  const matches: unknown[][] = [];
+  const participants: unknown[][] = [];
+  const reviews: unknown[][] = [];
+  const mvpVotes: unknown[][] = [];
+
+  const addMatch = (m: {
     id: string;
     venue: string;
     title: string;
@@ -57,32 +92,21 @@ export async function resetDemo(now = new Date()) {
     note: string;
     lineup: Lineup;
   }) => {
-    await db.query(
-      `INSERT INTO matches (id, venue_id, title, sport, format, starts_at, price, capacity, min_level, organizer_id, note)
-       VALUES ($1, $2, $3, $9, $4, $5, 100, $6, 5, $7, $8)`,
-      [m.id, m.venue, m.title, m.format, m.startsAt.toISOString(), m.capacity, m.organizer, m.note, m.sport ?? "futbol"],
-    );
+    matches.push([m.id, m.venue, m.title, m.sport ?? "futbol", m.format, m.startsAt.toISOString(), 100, m.capacity, 5, m.organizer, m.note]);
     for (const [i, [player, position, x, y]] of m.lineup.entries()) {
-      await db.query(
-        `INSERT INTO match_participants (match_id, player_id, position, x, y, joined_at) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [m.id, player, position ?? null, x ?? null, y ?? null, new Date(m.startsAt.getTime() - (48 - i) * HOUR).toISOString()],
-      );
+      participants.push([m.id, player, position ?? null, x ?? null, y ?? null, new Date(m.startsAt.getTime() - (48 - i) * HOUR).toISOString()]);
     }
   };
   const review = (matchId: string, reviewer: string, target: string, attended: boolean, praise: string | null = null) =>
-    db.query(
-      "INSERT INTO match_reviews (match_id, reviewer_id, target_id, attended, praise_id) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING",
-      [matchId, reviewer, target, attended, praise],
-    );
-  const mvpVote = (matchId: string, voter: string, target: string) =>
-    db.query("INSERT INTO match_mvp_votes (match_id, voter_id, target_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [matchId, voter, target]);
+    reviews.push([matchId, reviewer, target, attended, praise]);
+  const mvpVote = (matchId: string, voter: string, target: string) => mvpVotes.push([matchId, voter, target]);
 
   // 1) Son üç haftanın maçları: herkesin katılımı 3 takım arkadaşının "Geldi" oyuyla onaylı
   const historyMvp = ["oguz", "can", "ahmet"];
   const praises = praisesFor("futbol").map((p) => p.id); // 6 beceri + Centilmen: radarın bütün eksenleri dolsun
   for (let week = 1; week <= 3; week++) {
     const id = `demo-gecmis-${week}`;
-    await insertMatch({
+    addMatch({
       id,
       venue: week === 2 ? "kmaras-merkez" : "elbistan-sentetik",
       title: `${week} Hafta Önceki Maç`,
@@ -97,12 +121,12 @@ export async function resetDemo(now = new Date()) {
     for (const [i, target] of ids.entries()) {
       for (let k = 1; k <= 3; k++) {
         const reviewer = ids[(i + k) % ids.length];
-        await review(id, reviewer, target, true, k < 3 ? praises[(i + week + k * 2) % praises.length] : null);
+        review(id, reviewer, target, true, k < 3 ? praises[(i + week + k * 2) % praises.length] : null);
       }
     }
     const mvp = historyMvp[week - 1];
     const voters = ids.filter((p) => p !== mvp).slice(0, 2);
-    for (const voter of voters) await mvpVote(id, voter, mvp);
+    for (const voter of voters) mvpVote(id, voter, mvp);
   }
 
   // 1b) Basketbol ve tenis geçmişi: profildeki branş sekmelerinde de radar ve Maç Geçmişi dolu görünsün
@@ -127,7 +151,7 @@ export async function resetDemo(now = new Date()) {
     },
   ];
   for (const o of others) {
-    await insertMatch({
+    addMatch({
       id: o.id,
       venue: o.venue,
       title: o.title,
@@ -143,14 +167,14 @@ export async function resetDemo(now = new Date()) {
     const skills = praisesFor(o.sport).filter((p) => p.axis).map((p) => p.id);
     for (const [i, target] of ids.entries()) {
       for (let k = 1; k <= 3; k++) {
-        await review(o.id, ids[(i + k) % ids.length], target, true, skills[(i + k * 2) % skills.length]);
+        review(o.id, ids[(i + k) % ids.length], target, true, skills[(i + k * 2) % skills.length]);
       }
     }
   }
 
   // 2) Dört saat önce oynanmış, Atahan'ın değerlendireceği maç (akış, başlamasının üzerinden 3 saat geçen maçları göstermez)
   const last = "demo-son-mac";
-  await insertMatch({
+  addMatch({
     id: last,
     venue: "elbistan-sentetik",
     title: "Bugünkü Halı Saha",
@@ -161,21 +185,21 @@ export async function resetDemo(now = new Date()) {
     note: "Maç oynandı. Takım arkadaşlarını değerlendir, maçın oyuncusunu seç!",
     lineup: [...SEVEN, ["yusuf"]],
   });
-  await review(last, "ahmet", "atahan", true, "taktiksel");
-  await review(last, "can", "atahan", true, "dinamik");
-  await review(last, "burak", "atahan", true, "kaya-gibi");
+  review(last, "ahmet", "atahan", true, "taktiksel");
+  review(last, "can", "atahan", true, "dinamik");
+  review(last, "burak", "atahan", true, "kaya-gibi");
   // Yusuf için 3 "Gelmedi" oyu: çoğunluk kuralının işlediğini göstermek için
-  await review(last, "ahmet", "yusuf", false);
-  await review(last, "can", "yusuf", false);
-  await review(last, "oguz", "yusuf", false);
+  review(last, "ahmet", "yusuf", false);
+  review(last, "can", "yusuf", false);
+  review(last, "oguz", "yusuf", false);
   // MVP oyları: Oğuz 1, Can 1. Atahan'ın oyu kimi MVP yapacağını belirler (en az 2 oy ve tek başına önde olma kuralı)
-  await mvpVote(last, "ahmet", "oguz");
-  await mvpVote(last, "burak", "can");
+  mvpVote(last, "ahmet", "oguz");
+  mvpVote(last, "burak", "can");
 
   // 3) Kalecisi eksik yaklaşan maç ve açık S.O.S çağrısı
   const sos = "demo-sos-mac";
   const startsAt = new Date(now.getTime() + 3 * HOUR);
-  await insertMatch({
+  addMatch({
     id: sos,
     venue: "kmaras-merkez",
     title: "Kalecisi Eksik 5'li Maç",
@@ -186,14 +210,18 @@ export async function resetDemo(now = new Date()) {
     note: "Kalecimiz son dakika iptal etti. Kaleye geçecek biri lazım!",
     lineup: [["mert"], ["ahmet"], ["can"], ["burak"], ["emre"], ["yusuf"], ["kerem"], ["baris"], ["serkan"]],
   });
-  await db.query(
+
+  await insertRows(
+    tx,
+    "INSERT INTO matches (id, venue_id, title, sport, format, starts_at, price, capacity, min_level, organizer_id, note)",
+    matches,
+  );
+  await insertRows(tx, "INSERT INTO match_participants (match_id, player_id, position, x, y, joined_at)", participants);
+  await insertRows(tx, "INSERT INTO match_reviews (match_id, reviewer_id, target_id, attended, praise_id)", reviews);
+  await insertRows(tx, "INSERT INTO match_mvp_votes (match_id, voter_id, target_id)", mvpVotes);
+  await tx.query(
     "INSERT INTO sos_calls (match_id, position, created_by, created_at, expires_at) VALUES ($1, 'Kaleci', 'mert', $2, $3)",
     [sos, new Date(now.getTime() - 4 * 60_000).toISOString(), startsAt.toISOString()],
   );
-  await backfillXp(db);
-  await syncLevels();
-
-  // Demo oyuncusunun rozetleri baştan hesaplanır: turda S.O.S'u kabul edince "İlk Yardım" yeniden kazanılabilsin
-  await db.query("DELETE FROM user_badges WHERE player_id = $1", [DEMO_PLAYER_ID]);
-  await awardBadges(DEMO_PLAYER_ID, await getPlayerStats(DEMO_PLAYER_ID));
+  await backfillXp(tx);
 }
