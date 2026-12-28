@@ -89,7 +89,7 @@ describe("Demo hesapları ve yönetici rolü (ortam değişkenlerinden)", () => 
 });
 
 describe("Rozet yönetimi", () => {
-  const yeni = { id: "ilk-yardim", name: "İlk Yardım", description: "Bir S.O.S çağrısına yanıt ver.", icon: "LifeBuoy", hexad: "Philanthropist", stat: "sosAnswered", target: "1" };
+  const yeni = { id: "joker", name: "Joker", description: "Bir S.O.S çağrısına yanıt ver.", icon: "LifeBuoy", hexad: "Philanthropist", stat: "sosAnswered", target: "1" };
 
   it("şema: formdan metin gelen hedef sayıya çevrilir; geçersiz kimlik ve bilinmeyen koşul reddedilir", () => {
     expect(parseInput(BadgeCreateSchema, yeni)).toMatchObject({ ok: true, value: { target: 1, active: true } });
@@ -103,19 +103,19 @@ describe("Rozet yönetimi", () => {
   it("ekle, aynı kimlikle ikinci kez ekleme reddedilir, kısmi güncelle", async () => {
     const parsed = parseInput(BadgeCreateSchema, yeni);
     if (!parsed.ok) throw new Error("şema");
-    expect(await createBadge(parsed.value)).toMatchObject({ id: "ilk-yardim", target: 1, active: true, earnedCount: 0 });
+    expect(await createBadge(parsed.value)).toMatchObject({ id: "joker", target: 1, active: true, earnedCount: 0 });
     expect(await createBadge(parsed.value)).toBeNull();
-    expect(await updateBadge("ilk-yardim", { target: 2, active: false })).toMatchObject({ target: 2, active: false, name: "İlk Yardım" });
+    expect(await updateBadge("joker", { target: 2, active: false })).toMatchObject({ target: 2, active: false, name: "Joker" });
     expect(await updateBadge("olmayan", { target: 2 })).toBeUndefined();
-    expect((await listBadges()).map((b) => b.id)).toContain("ilk-yardim");
+    expect((await listBadges()).map((b) => b.id)).toContain("joker");
   });
 
   it("kazanılmış rozet silinemez (pasifleştirilir), kazanılmamış silinir", async () => {
     const db = await getDb();
     await db.query("INSERT INTO user_badges (player_id, badge_id) VALUES ('ahmet', 'ilk-duduk') ON CONFLICT DO NOTHING");
     expect(await deleteBadge("ilk-duduk")).toBe("in_use");
-    expect(await deleteBadge("ilk-yardim")).toBe("deleted");
-    expect(await getBadge("ilk-yardim")).toBeUndefined();
-    expect(await deleteBadge("ilk-yardim")).toBe("not_found");
+    expect(await deleteBadge("joker")).toBe("deleted");
+    expect(await getBadge("joker")).toBeUndefined();
+    expect(await deleteBadge("joker")).toBe("not_found");
   });
 });

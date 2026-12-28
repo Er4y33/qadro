@@ -70,7 +70,7 @@ describe("Migration'lar", () => {
 });
 
 describe("Rozet seed'i", () => {
-  it("badges.ts'teki 8 rozeti ekler, tekrar çalışınca çoğaltmaz", async () => {
+  it("badges.ts'teki 9 rozeti ekler, tekrar çalışınca çoğaltmaz", async () => {
     await seedBadges(db);
     await seedBadges(db);
     const rows = await db.query<{ id: string }>("SELECT id FROM badges ORDER BY sort_order");
