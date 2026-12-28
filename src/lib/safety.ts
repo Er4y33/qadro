@@ -11,7 +11,7 @@ import { MAX_REPORT_NOTE } from "./schemas";
  * Kurallar:
  * - Sohbete yazmak için Kullanım Koşulları kabul edilmiş olmalı (kayıtta zorunlu onay kutusu).
  * - Bir oyuncu başka bir oyuncuyu ya da onun bir mesajını bildirebilir; aynı şeyi iki kez bildiremez.
- * - Admin paneli yok: bildirimleri ekip veritabanından inceler. Bu arada bir oyuncu
+ * - Yönetici bildirimleri /yonetim/sikayetler sayfasında görür (src/lib/report-admin.ts). Bu arada bir oyuncu
  *   AUTO_HIDE_REPORTERS farklı kişiden bildirim alırsa mesajları herkes için otomatik gizlenir.
  * - Engellenen oyuncunun mesajları engelleyene gösterilmez ve engelleyenin kurduğu maçlara katılamaz
  *   (doğrudan katılma, katılma isteği ve S.O.S yanıtı).

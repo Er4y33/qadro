@@ -134,8 +134,11 @@ export async function backfillXp(tx: Tx) {
   await insertRows(tx, await earnedRows(tx, null));
 }
 
-/** Oyuncunun toplam XP'si */
+/**
+ * Oyuncunun toplam XP'si. Sıfırın altına düşmez: yönetici XP sildikten sonra oylar değişip maç XP'si geri alınırsa
+ * satırların toplamı eksiye inebilir.
+ */
 export async function getTotalXp(tx: Tx, playerId: string): Promise<number> {
-  const [row] = await tx.query<{ xp: number }>("SELECT coalesce(sum(amount), 0)::int AS xp FROM xp_transactions WHERE player_id = $1", [playerId]);
+  const [row] = await tx.query<{ xp: number }>("SELECT greatest(coalesce(sum(amount), 0), 0)::int AS xp FROM xp_transactions WHERE player_id = $1", [playerId]);
   return row.xp;
 }
