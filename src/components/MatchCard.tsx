@@ -18,10 +18,10 @@ export function MatchCard({ match }: { match: Match }) {
       <span
         className={cn(
           "inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold",
-          urgent ? "bg-warning/15 text-warning" : "bg-success/15 text-success",
+          match.started ? "bg-info/15 text-info" : urgent ? "bg-warning/15 text-warning" : "bg-success/15 text-success",
         )}
       >
-        {urgent ? "Acil" : "Yeni"}
+        {match.started ? "Başladı" : urgent ? "Acil" : "Yeni"}
       </span>
       {match.requiresApproval && (
         <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-info/15 px-2 py-0.5 text-[11px] font-semibold text-info">
@@ -46,7 +46,7 @@ export function MatchCard({ match }: { match: Match }) {
         <span>
           {match.joined} / {match.capacity} Oyuncu
         </span>
-        {missing > 0 && <span className="text-danger">{missing} Eksik</span>}
+        {missing > 0 && !match.started && <span className="text-danger">{missing} Eksik</span>}
       </div>
       <ProgressBar value={match.joined} max={match.capacity} tone={urgent ? "warning" : "primary"} />
     </Link>

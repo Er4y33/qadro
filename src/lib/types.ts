@@ -66,6 +66,8 @@ export interface Match {
   joined: number;
   /** Maç 24 saatten az kaldıysa ve eksik varsa "acil" */
   tag: "yeni" | "acil";
+  /** Başlama saati geçti: kadro kilitlidir, maç artık "açık" sayılmaz */
+  started: boolean;
   minLevel: number;
   organizer: Player;
   participants: Player[];
