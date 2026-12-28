@@ -250,7 +250,7 @@ Eskiden XP hiçbir yere yazılmıyor, her sayfada oylardan yeniden hesaplanıyor
 
 **Kapatılan açık:** S.O.S çağrısını kabul edip maçtan ayrılan oyuncu, yeni çağrıyı tekrar kabul ederek her turda +40 XP alabiliyordu. Artık bir maçtan S.O.S puanı bir kez alınır; "Kurtarıcı" ilerlemesi de farklı maçları sayar.
 
-**Ödül özeti (`src/lib/rewards.ts`):** Değerlendirme ve S.O.S uçlarının yanıtı `{ xp, totalXp, level, levelUp, newBadges }` alanlarını içerir. Arayüz XP bildirimini, seviye ve rozet pencerelerini buna göre gösterir.
+**Ödül özeti (`src/lib/rewards.ts`):** Değerlendirme ve S.O.S uçlarının yanıtı `{ xp, totalXp, level, levelUp, newBadges }` alanlarını içerir. Arayüzde `RewardFeedback` bu özeti sırayla gösterir: XP bildirimi, seviye atlama, yeni rozetler.
 
 ### REST API
 
