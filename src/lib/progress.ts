@@ -1,6 +1,7 @@
 import "server-only";
 import { getDb } from "./db";
-import { levelFromXp, reliabilityScore, resolveAttendanceCounts, resolveMvp, seasonOf, weeklyStreak, type Season, type Streak } from "./gamification";
+import { levelFromXp, reliabilityScore, resolveAttendanceCounts, resolveMvp, seasonOf, weekRange, weeklyStreak, type Season, type Streak } from "./gamification";
+import { nextGoal, type Period } from "./leaderboard";
 
 /*
  * Oyuncu ilerlemesi: onaylanan maçlar, MVP ödülleri, S.O.S yanıtları, haftalık seri ve sezon XP'si.
@@ -95,6 +96,32 @@ export interface SeasonStandings {
 export async function getSeasonStandings(now = new Date()): Promise<SeasonStandings> {
   const season = seasonOf(now);
   return { season, entries: await xpTable({ from: season.start, to: season.end }) };
+}
+
+/** XP tablosunda listelenen oyuncu sayısı; daha gerideki oyuncu kendi satırını listenin altında görür */
+export const STANDINGS_SIZE = 10;
+
+export interface Standings {
+  /** İlk STANDINGS_SIZE oyuncu */
+  entries: SeasonEntry[];
+  /** Bakan oyuncunun satırı; bu dönemde XP'si yoksa null */
+  me: SeasonEntry | null;
+  /** Bir üst hedefe (ilk 10, ilk 3, zirve) kalan XP; birinciyse ya da XP'si yoksa null */
+  goal: { target: string; gap: number } | null;
+  /** Bu dönemde XP kazanan oyuncu sayısı */
+  players: number;
+}
+
+/** Haftanın, sezonun ya da tüm zamanların XP sıralaması: aynı puan geçmişi, farklı tarih aralığı */
+export async function getStandings(period: Period, viewerId: string | null, now = new Date()): Promise<Standings> {
+  const { start, end } = period === "week" ? weekRange(now) : seasonOf(now);
+  const all = period === "all" ? await allTimeXp() : await xpTable({ from: start, to: end });
+  return {
+    entries: all.slice(0, STANDINGS_SIZE),
+    me: all.find((e) => e.playerId === viewerId) ?? null,
+    goal: viewerId ? nextGoal(all.map((e) => ({ id: e.playerId, rank: e.rank, value: e.xp })), viewerId) : null,
+    players: all.length,
+  };
 }
 
 /** Tüm zamanların XP'si (profildeki toplam XP ile aynı kural) */
