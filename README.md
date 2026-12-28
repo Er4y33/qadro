@@ -261,13 +261,43 @@ Arayüz, Melih Atahan Akgün'ün Figma tasarımlarından birebir koda aktarıld�
 - [x] Roller (oyuncu / yönetici), yönetim sayfası, rozet API'si ve demo hesapları
 - [x] Puan geçmişi (`xp_transactions`), veritabanından yönetilen rozetler ve "İlk Yardım" rozeti
 - [x] Haftalık / sezonluk / tüm zamanlar XP sıralaması; yönetici panelinde şikâyetler, puan geçmişi ve XP düzeltme
-- [ ] Çevrimdışı çalışma (service worker)
+- [x] Çevrimdışı ekranı ve service worker
 - [ ] Gerçek zamanlı sohbet (şimdilik 4 saniyede bir yeni mesaj sorgusu)
 - [ ] Anlık bildirim (Web Push)
 
-## Ekip
+## Yapay zekâ kullanımı
 
-| Kişi | Rol |
-|---|---|
-| Eray Çocuk ([@Er4y33](https://github.com/Er4y33)) | Geliştirme, oyunlaştırma tasarımı |
-| Melih Atahan Akgün | UI/UX tasarım (Figma) |
+Projede yapay zekâ desteği kullandık. Kodun, testlerin ve belgelerin büyük bölümü **Claude** (Anthropic) ile yazıldı; bazı görevlerin tarifini hazırlarken **Antigravity** kullanıldı. Kararlar, denemeler ve ana dala alma ekibin sorumluluğundadır.
+
+| İş | Yapay zekânın payı | Ekibin payı |
+|---|---|---|
+| Fikir ve kapsam | – | Problem, hedef kitle, branşlar, hangi özelliğin yapılacağı |
+| Arayüz | Figma ekranlarının koda aktarılması | Figma tasarımları (Melih) |
+| Oyunlaştırma | Kuralların kodlanması, kuram bağlantılarının belgeye yazılması | Hangi davranışın ödüllendirileceği ve kural değişikliklerinin onayı |
+| Kod | Plan önerisi, kod ve testler | Planın onayı ya da değiştirilmesi, yerelde ve canlıda deneme, hataların bildirilmesi |
+| Güvenlik incelemesi | Açıkların aranması, denenmesi ve düzeltme önerisi | Hangi önerinin uygulanacağı |
+| Git | Dal adı, commit bölümleri ve mesaj önerisi | Commit, push, PR ve merge |
+
+**Çalışma biçimi:** Önce plan istenir, onaydan sonra kod yazılır. Tip kontrolü, lint ve testlerden geçen kod yerelde denenir, ayrı bir dalda PR ile birleştirilir; her PR'da CI yeniden çalışır. Ekim, kasım ve aralık başındaki 9 commit'te yazar adı olarak doğrudan "Claude" görünür.
+
+**Yapay zekâya verilmeyenler:** Canlı veritabanı bağlantısı, şifreler ve `.env.local` içeriği paylaşılmaz.
+
+## Ekip ve katkı
+
+| Kişi | Rol | Katkı |
+|---|---|---|
+| Eray Çocuk ([@Er4y33](https://github.com/Er4y33)) | Geliştirme, oyunlaştırma tasarımı | Aşağıdaki PR'lar, oyunlaştırma rotası, test ve yayın (Vercel, Supabase, Google Play kapalı testi) |
+| Melih Atahan Akgün | UI/UX tasarım | Figma ekranları, Kasım 2026 branşa özel tasarım, geri bildirim bileşenleri, rakip analizi |
+
+| Katkı | Kim | Nerede |
+|---|---|---|
+| Ekran tasarımları ve renkler | Melih | Figma → `src/app/globals.css`, `src/components/` |
+| Branş temaları, branşa özel saha, övgü ve Maç Geçmişi tasarımı | Melih | [Kasım güncellemesi](docs/kasim-tasarim-guncellemesi.md) |
+| XP bildirimi, seviye atlama ve rozet pencereleri | Melih | `feat/geri-bildirim-ui` dalı (ana dala alınmayı bekliyor) |
+| Rakip analizi ve çıkış planı | Melih | `docs/rakip-analizi` dalı (ana dala alınmayı bekliyor) |
+| Oyunlaştırma rotası, maç, S.O.S, değerlendirme ve sohbet akışları | Eray | [Rota belgesi](docs/oyunlastirma-rotasi.md), `src/lib/` |
+| Google Play hazırlığı: yasal sayfalar, bildirme ve engelleme, çevrimdışı ekran | Eray | [#1](https://github.com/Er4y33/qadro/pull/1), [#2](https://github.com/Er4y33/qadro/pull/2), [#3](https://github.com/Er4y33/qadro/pull/3), [#4](https://github.com/Er4y33/qadro/pull/4), [#5](https://github.com/Er4y33/qadro/pull/5) |
+| Prisma, migration'lar ve Zod doğrulama | Eray | [#6](https://github.com/Er4y33/qadro/pull/6), [#7](https://github.com/Er4y33/qadro/pull/7) |
+| Roller, yönetim sayfası, puan geçmişi ve rozetler | Eray | [#8](https://github.com/Er4y33/qadro/pull/8), [#9](https://github.com/Er4y33/qadro/pull/9) |
+| Güvenlik incelemesi | Eray | [#10](https://github.com/Er4y33/qadro/pull/10) |
+| Yönetici paneli, XP sıralaması ve demo turu düzeltmesi | Eray | [#11](https://github.com/Er4y33/qadro/pull/11), [#12](https://github.com/Er4y33/qadro/pull/12), [#13](https://github.com/Er4y33/qadro/pull/13) |
