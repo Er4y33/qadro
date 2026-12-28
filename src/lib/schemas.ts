@@ -211,6 +211,23 @@ export const BadgeUpdateSchema = z.object({ ...badgeFields, active: z.boolean() 
 export type BadgeCreateInput = z.infer<typeof BadgeCreateSchema>;
 export type BadgeUpdateInput = z.infer<typeof BadgeUpdateSchema>;
 
+// ── Yönetim: XP düzeltme ────────────────────────────────────────────────
+export const MAX_XP_ADJUST = 500;
+const adjustRange = `-${MAX_XP_ADJUST} ile ${MAX_XP_ADJUST} arasında, sıfırdan farklı bir tam sayı yaz.`;
+export const XpAdjustSchema = z.object({
+  playerId: id("Oyuncu belirtilmedi."),
+  amount: z
+    .string(adjustRange)
+    .trim()
+    .regex(/^[+-]?\d{1,3}$/, adjustRange)
+    .transform(Number)
+    .refine((n) => n !== 0 && Math.abs(n) <= MAX_XP_ADJUST, adjustRange),
+  reason: z.string("Sebep yaz.").trim().min(5, "Sebep en az 5 karakter olmalı.").max(200, "Sebep en fazla 200 karakter olabilir."),
+  /** Formun tek kullanımlık numarası: aynı form iki kez gönderilirse puan bir kez yazılır */
+  requestId: z.uuid("Form geçersiz; sayfayı yenile."),
+});
+export type XpAdjustInput = z.infer<typeof XpAdjustSchema>;
+
 // ── Yardımcı ────────────────────────────────────────────────────────────
 export type ParseResult<T> =
   | { ok: true; value: T }

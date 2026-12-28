@@ -26,6 +26,11 @@ export const EVENT_LABELS: Record<string, string> = {
   achievement_shared: "Başarı paylaşımı",
   account_deleted: "Hesap silme",
   participant_removed: "Kadrodan çıkarma",
+  player_reported: "Şikâyet gönderme",
+  player_blocked: "Oyuncu engelleme",
+  team_created: "Takım kaydetme",
+  team_invited: "Takım daveti",
+  xp_adjusted: "XP düzeltme (yönetici)",
 };
 
 export interface DashboardData {

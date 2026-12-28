@@ -94,9 +94,9 @@ Qadro **ikisini birlikte** kullanır. Next.js her sayfa için ayrı strateji se�
 | Strateji | Açılımı | Nerede, ne zaman üretilir? | Qadro'daki sayfa | Koddaki karşılığı |
 |---|---|---|---|---|
 | **SSG** | Static Site Generation | Sunucuda, **build anında** bir kez | `/giris`, `/hosgeldin`, `/saha/[id]`, `/gizlilik`, `/hesap-sil`, `/kosullar`, `/offline` | Varsayılan; dinamik sayfalarda `generateStaticParams()` |
-| **SSR** | Server-Side Rendering | Sunucuda, **her istekte** | `/`, `/mac/[id]`, `/sohbetler`, `/profil`, `/profil/gecmis`, `/takimlar`, `/oyuncu/[id]`, `/bildirimler`: hep güncel veri | `export const dynamic = "force-dynamic"` |
+| **SSR** | Server-Side Rendering | Sunucuda, **her istekte** | `/`, `/mac/[id]`, `/sohbetler`, `/profil`, `/profil/gecmis`, `/takimlar`, `/oyuncu/[id]`, `/bildirimler`, `/olcum`, `/yonetim/*`: hep güncel veri | `export const dynamic = "force-dynamic"` |
 | **CSR** | Client-Side Rendering | **Tarayıcıda**, JavaScript ile | Maç oluşturma formu, harita, Filtreler, sohbet odasındaki yeni mesaj sorgusu | Dosyanın başında `"use client"` |
-| **ISR** | Incremental Static Regeneration | Statik, belirli aralıklarla **arka planda yenilenir** | `/siralama`: Şehrin En İyileri (sorgu en fazla 5 dakikada bir çalışır, "Sen" satırı tarayıcıda eklenir) | `export const revalidate = 300` |
+| **ISR** | Incremental Static Regeneration | Statik, belirli aralıklarla **arka planda yenilenir** | `/siralama`: Şehrin En İyileri (sorgu en fazla 5 dakikada bir çalışır, "Sen" satırı ve XP sıralaması tarayıcıda okunur) | `export const revalidate = 300` |
 
 Build çıktısında hangi sayfanın hangi stratejiyle üretildiği görülür:
 
@@ -282,7 +282,7 @@ Eskiden XP hiçbir yere yazılmıyor, her sayfada oylardan yeniden hesaplanıyor
 | `POST /api/sos/[id]/answer` | Çağrıyı kabul eder, kadroya katılır; yanıtta ödül özeti | `201` · `401` · `403` organizatör seni engelledi · `404` · `409` başkası yanıtladı / maç doldu |
 | `GET /api/teams` · `POST /api/teams` | Üyesi olduğun takımlar · takım kaydet `{ name, sport, memberIds }` (aynı iş formda Server Action ile de yapılır) | `200` · `201` · `400` doğrulama hatası / birlikte oynamadığın oyuncu · `401` |
 | `DELETE /api/teams/[id]` | Takımı siler (yalnızca kurucu) | `204` · `403` · `404` |
-| `GET /api/season` | İçinde bulunulan sezonun XP sıralaması | `200` |
+| `GET /api/season?period=week\|season\|all` | Haftanın, sezonun (varsayılan) ya da tüm zamanların XP sıralaması: ilk 10, giriş yapan oyuncunun satırı (`me`) ve bir üst hedefe kalan XP (`goal`) | `200` · `400` bilinmeyen dönem |
 | `GET /api/badges` | Rozet listesi (oyuncu aktifleri, yönetici hepsini görür) | `200` · `401` |
 | `POST /api/badges` | Rozet ekler (yalnızca yönetici) | `201` + `Location` · `400` · `401` · `403` · `409` kimlik kullanılıyor |
 | `PATCH /api/badges/[id]` · `DELETE /api/badges/[id]` | Rozeti günceller · siler (kazanılmış rozet silinmez, pasifleştirilir) | `200` · `204` · `400` · `401` · `403` · `404` · `409` |
@@ -398,6 +398,16 @@ Ara kontrol için en az iki rol istendi. `players.role` sütunu (`PLAYER` / `ADM
 
 **Yönetim sayfası (`/yonetim`):** Rozetleri listeler; hedefi satır içinde değiştirme, pasifleştirme, silme ve yeni rozet formu vardır. Form Server Action + `useActionState` ile çalışır; hata olursa yazılanlar korunur ve alan alan Zod mesajı gösterilir.
 
+**Puan geçmişi ve XP düzeltme (`/yonetim/puanlar`, `src/lib/xp-admin.ts`):** Yönetici oyuncunun son 50 puan kaydını görür ve sebep yazarak -500 ile 500 arasında XP ekler ya da siler.
+
+| Kural | Nasıl |
+|---|---|
+| Geçmiş değiştirilmez | Eski satır güncellenmez ya da silinmez; `action = 'adjustment'` olan yeni bir satır eklenir |
+| Kim, neden | Yönetici ve sebep aynı transaction içinde `user_events` tablosuna yazılır (`xp_adjusted`) |
+| Çift gönderim | Formun tek kullanımlık numarası `ref_key` olur (`admin:<uuid>`); aynı form ikinci kez puan yazmaz |
+| Toplam eksiye düşmez | Oyuncu satırı `FOR UPDATE` ile kilitlenir, toplam kilitten sonra hesaplanır |
+| Yetki | Server Action rolü yeniden kontrol eder; yönetici kendi puanını düzeltemez |
+
 ### Dashboard: kullanıcı davranışı takibi (`/panel`)
 
 Profil → **Kullanıcı Davranışı Paneli**. Tüm sayılar `user_events` tablosundan SQL ile hesaplanır (`src/lib/dashboard.ts`), sayfa her açılışta güncel üretilir (SSR).
@@ -431,7 +441,7 @@ Google Play, sohbet gibi kullanıcı içeriği (UGC) olan uygulamalardan üç ş
 |---|---|
 | Koşullar kabul edilmeden içerik üretilemez | Kayıt formunda onay kutusu; API `acceptTerms: true` olmadan `400` verir. Önceden açılmış hesaplar sohbete ilk yazışta kabul eder (`403` + onay kutusu) |
 | Bildirme | Sohbette mesajın altındaki **Bildir**, profilde ⋯ → **Oyuncuyu bildir**. Aynı şey iki kez bildirilemez (benzersiz indeks) |
-| Otomatik gizleme | Admin paneli yok; bildirimler veritabanından incelenir. Bir oyuncu **3 farklı kişiden** bildirim alırsa mesajları herkes için gizlenir |
+| Otomatik gizleme | Yönetici şikâyetleri `/yonetim/sikayetler` sayfasında görür (sohbetin tamamı değil, yalnızca şikâyet edilen mesaj). Bir oyuncu **3 farklı kişiden** bildirim alırsa mesajları herkes için gizlenir |
 | Engelleme | Profilde ⋯ → **Engelle**. Engellenenin mesajları engelleyene gizlenir; engelleyenin maçlarına katılamaz, istek atamaz, S.O.S'ine yanıt veremez (`403`) |
 | Gizlilik | Gizlenen mesajın metni istemciye hiç gönderilmez (SQL'de `CASE`); kimin kimi engellediği/bildirdiği diğer oyunculara gösterilmez |
 | Hesap silme | Engelleme kayıtları iki yönde silinir; bildirimler güvenlik incelemesi için anonim hesaba bağlı kalır |

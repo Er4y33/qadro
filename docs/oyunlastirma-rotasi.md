@@ -181,7 +181,7 @@ Maç oluştururken seçilen **minimum seviye** de aynı amaca hizmet eder: "Ne �
 
 ## 7. Başarı Nasıl Ölçülecek?
 
-Oyunlaştırmanın işe yarayıp yaramadığı `/panel` sayfasındaki **Oyunlaştırma Ölçütleri** bölümünde izlenir:
+Oyunlaştırmanın işe yarayıp yaramadığı `/panel` sayfasındaki **Oyunlaştırma Ölçütleri** bölümünde izlenir (toplamları oyuncular da `/olcum` sayfasında görür):
 
 - Oyunlaştırma öncesi ve sonrası **no-show oranı**
 - **S.O.S** yanıt süresi
@@ -208,8 +208,8 @@ Canlı sitedeki **`/demo`** sayfası, hocanın ve ekip arkadaşlarının kayıt 
 | 5 | İstekleri Yönet | Güvenilirliğe bakarak istek onaylama | D6 · Hedef davranış, Hexad · Disruptor |
 | 6 | Takımı Değerlendir | Geldi/Gelmedi, geç kaldı, övgü, MVP | ÖBK · İlişkisellik, Tanınma, Hexad · Player |
 | 7 | Profil | XP, seri, sezon, rozetler, radar, Başarını Paylaş | ÖBK · Yetkinlik, Hook · Yatırım, aşırı gerekçelendirme önlemi |
-| 8 | Şehrin En İyileri | Şehir ve sezon sıralaması | Akış, PBL eleştirisi |
-| 9 | Panel | Oyunlaştırma ölçütleri | D6 · Define ve Deploy |
+| 8 | Şehrin En İyileri | Şehir sıralaması; hafta, sezon ve tüm zamanlar XP sıralaması | Akış, PBL eleştirisi |
+| 9 | Ölçüm (`/olcum`) | Oyunlaştırma ölçütleri | D6 · Define ve Deploy |
 
 ---
 
