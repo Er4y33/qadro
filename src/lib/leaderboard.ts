@@ -40,8 +40,13 @@ export function rankBy(entries: LeaderboardEntry[], metric: LeaderboardMetric): 
     .map((e, i) => ({ ...e, rank: i + 1, value: e[metric] }));
 }
 
-/** Oyuncunun bir üst hedefe (ilk 10, ilk 3 ya da zirve) kalan farkını hesaplar. */
-export function nextGoal(ranked: RankedEntry[], playerId: string): { target: string; gap: number } | null {
+/** XP tablosunun dönemleri (GET /api/season?period=…) */
+export const PERIOD_LABELS = { week: "Bu Hafta", season: "Bu Sezon", all: "Tüm Zamanlar" } as const;
+export type Period = keyof typeof PERIOD_LABELS;
+export const isPeriod = (v: string): v is Period => Object.hasOwn(PERIOD_LABELS, v);
+
+/** Oyuncunun bir üst hedefe (ilk 10, ilk 3 ya da zirve) kalan farkını hesaplar. Şehir ve XP sıralaması ortak kullanır. */
+export function nextGoal(ranked: Pick<RankedEntry, "id" | "rank" | "value">[], playerId: string): { target: string; gap: number } | null {
   const me = ranked.find((e) => e.id === playerId);
   if (!me || me.rank === 1) return null;
   const goalRank = me.rank > 10 ? 10 : me.rank > 3 ? 3 : 1;

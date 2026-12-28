@@ -156,6 +156,12 @@ export function weekKey(date: Date): string {
   return new Date(local.getTime() - offset * DAY).toISOString().slice(0, 10);
 }
 
+/** Türkiye saatine göre içinde bulunulan hafta: pazartesi 00:00'dan sonraki pazartesi 00:00'a (haftalık sıralama) */
+export function weekRange(now = new Date()): { start: Date; end: Date } {
+  const start = new Date(Date.parse(weekKey(now)) - 3 * 3_600_000); // Türkiye saati (UTC+3)
+  return { start, end: new Date(start.getTime() + 7 * DAY) };
+}
+
 export interface Streak {
   /** Üst üste maç oynanan hafta sayısı */
   current: number;
