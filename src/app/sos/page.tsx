@@ -8,8 +8,9 @@ import { countSosRecipients } from "@/lib/sos";
 export const dynamic = "force-dynamic";
 
 export default async function SosPage({ searchParams }: { searchParams: Promise<{ mac?: string }> }) {
+  const viewer = await requireViewer();
   const { mac } = await searchParams;
-  const match = mac ? await getMatch(mac) : (await listMatches((await requireViewer()).id))[0];
+  const match = mac ? await getMatch(mac) : (await listMatches(viewer.id))[0];
   if (!match) notFound();
 
   const eligible = await countSosRecipients(match.id);
