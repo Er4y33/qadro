@@ -258,9 +258,9 @@ Eskiden XP hiçbir yere yazılmıyor, her sayfada oylardan yeniden hesaplanıyor
 |---|---|---|
 | `GET /api/matches` | Maç listesi | `200` |
 | `POST /api/matches` | Maç oluşturur; gövdede `teamId` varsa takımın üyelerine davet gider (yanıtta `invited`) | `201` + `Location` başlığı · `400` doğrulama hatası |
-| `GET /api/matches/[id]` | Tek maç | `200` · `404` |
-| `POST /api/matches/[id]/participants` | Maça katılır; onaylı katılımlı maçta istek gönderir | `201` kadrodasın · `202 Accepted` istek organizatöre iletildi · `403` organizatör seni engelledi · `404` · `409` dolu / zaten kadroda / isteğin zaten var |
-| `DELETE /api/matches/[id]/participants` | Maçtan ayrılır ya da bekleyen isteği geri çeker; `?player=<id>` ile organizatör birini kadrodan çıkarır | `204` · `403` · `404` · `409` organizatör ayrılamaz |
+| `GET /api/matches/[id]` | Tek maç (kadronun adlarıyla; giriş gerekir) | `200` · `401` · `404` |
+| `POST /api/matches/[id]/participants` | Maça katılır; onaylı katılımlı maçta istek gönderir | `201` kadrodasın · `202 Accepted` istek organizatöre iletildi · `403` organizatör seni engelledi · `404` · `409` başlamış / dolu / zaten kadroda / isteğin zaten var |
+| `DELETE /api/matches/[id]/participants` | Maçtan ayrılır ya da bekleyen isteği geri çeker; `?player=<id>` ile organizatör birini kadrodan çıkarır | `204` · `403` · `404` · `409` maç başladı / organizatör ayrılamaz |
 | `GET /api/matches/[id]/requests` | Bekleyen istekler, her oyuncunun güvenilirliğiyle | `200` · `401` · `403` organizatör değilsin · `404` |
 | `PATCH /api/matches/[id]/requests/[playerId]` | İsteği onaylar ya da reddeder `{ decision }` | `200` · `400` · `403` · `404` · `409` kadro dolu |
 | `GET /api/matches/[id]/messages?after=<id>` | Takım sohbeti mesajları (yalnızca yeniler) | `200` · `401` · `403` kadroda değilsin · `404` |
@@ -274,11 +274,11 @@ Eskiden XP hiçbir yere yazılmıyor, her sayfada oylardan yeniden hesaplanıyor
 | `POST /api/auth/login` | Giriş yapar | `200` + `Set-Cookie` · `400` e-posta ya da şifre boş · `401` e-posta ya da şifre hatalı · `429 Too Many Requests` + `Retry-After` |
 | `POST /api/auth/logout` | Çıkış yapar | `204` |
 | `GET /api/auth/me` | Giriş yapan oyuncu | `200` · `401` |
-| `PATCH /api/auth/me` · `DELETE /api/auth/me` | Ad değiştirir · hesabı siler (anonimleştirir) | `200` / `204` · `400` · `401` · `403` demo hesabı |
-| `POST /api/auth/password` | Şifre değiştirir, diğer cihazlardaki oturumları kapatır | `200` · `400` · `401` mevcut şifre hatalı · `403` |
+| `PATCH /api/auth/me` · `DELETE /api/auth/me` | Ad değiştirir · hesabı siler (anonimleştirir) | `200` / `204` · `400` · `401` · `403` demo hesabı · `429` |
+| `POST /api/auth/password` | Şifre değiştirir, diğer cihazlardaki oturumları kapatır | `200` · `400` · `401` mevcut şifre hatalı · `403` · `429` |
 | `POST /api/matches/[id]/reviews` | Maç sonu "Takımı Değerlendir" (isteğe bağlı `mvpId`: Maçın Oyuncusu oyu); yanıtta ödül özeti | `201` · `400` · `401` · `403` bu maçta oynamadın · `404` · `409` maç oynanmadı / zaten değerlendirdin |
 | `GET /api/sos` | Giriş yapan oyuncuya açık S.O.S çağrıları | `200` · `401` |
-| `POST /api/sos` | S.O.S çağrısı başlatır `{ matchId, position }` | `201` · `400` · `401` · `403` kadroda değilsin · `404` · `409` kadro tam / açık çağrı var |
+| `POST /api/sos` | S.O.S çağrısı başlatır `{ matchId, position }` | `201` · `400` · `401` · `403` kadroda değilsin / onaylı maçta organizatör değilsin · `404` · `409` kadro tam / açık çağrı var |
 | `POST /api/sos/[id]/answer` | Çağrıyı kabul eder, kadroya katılır; yanıtta ödül özeti | `201` · `401` · `403` organizatör seni engelledi · `404` · `409` başkası yanıtladı / maç doldu |
 | `GET /api/teams` · `POST /api/teams` | Üyesi olduğun takımlar · takım kaydet `{ name, sport, memberIds }` (aynı iş formda Server Action ile de yapılır) | `200` · `201` · `400` doğrulama hatası / birlikte oynamadığın oyuncu · `401` |
 | `DELETE /api/teams/[id]` | Takımı siler (yalnızca kurucu) | `204` · `403` · `404` |

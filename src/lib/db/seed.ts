@@ -280,7 +280,7 @@ const DEMO_MATCH_IDS = [...MATCHES.map((m) => m.id), APPROVAL_MATCH_ID, ...SPORT
  * Demo hesabının (Atahan) organizatörü olduğu, onaylı katılımlı bir maç ve bekleyen 3 istek.
  * Demo turunda "İstekleri Yönet" ekranı boş görünmesin; Onur'un düşük güvenilirliği karar vermeyi anlamlı kılar.
  */
-export async function seedApprovalDemo(db: Db) {
+export async function seedApprovalDemo(db: Pick<Db, "query">) {
   const inserted = await db.query(
     `INSERT INTO matches (id, venue_id, title, sport, format, starts_at, price, capacity, min_level, is_public, requires_approval, organizer_id, note)
      VALUES ($1, 'kmaras-merkez', 'Atahan''ın Pazar Maçı', 'futbol', '6v6', $2, 100, 12, 1, true, true, 'atahan',

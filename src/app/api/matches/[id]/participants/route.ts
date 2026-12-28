@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, readJson } from "@/lib/api";
 import { JoinSlotSchema } from "@/lib/schemas";
-import { getMatch, joinMatch, leaveMatch } from "@/lib/matches";
+import { getMatch, joinMatch, leaveMatch, MATCH_STARTED_ERROR } from "@/lib/matches";
 import { getViewer } from "@/lib/auth";
 import { cancelRequest, removeParticipant, requestToJoin } from "@/lib/requests";
 import { BLOCKED_JOIN_ERROR, blockedByOrganizer } from "@/lib/safety";
@@ -13,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
  * POST /api/matches/:id/participants → maça katıl
  * 201 Created: kadroya eklendin
  * 202 Accepted: maç onaylı katılımlı; isteğin organizatöre iletildi, sonuç sonra belli olacak
- * 401 giriş yok · 403 organizatör seni engelledi · 404 maç yok · 409 Conflict: maç dolu, zaten kadrodasın ya da isteğin zaten var / reddedildi
+ * 401 giriş yok · 403 organizatör seni engelledi · 404 maç yok · 409 Conflict: maç başladı ya da dolu, zaten kadrodasın ya da isteğin zaten var / reddedildi
  * Gövde (isteğe bağlı): { position: "OS", x: 50, y: 50 } → sahada seçilen bölge
  */
 export async function POST(request: Request, { params }: Params) {
@@ -29,6 +29,7 @@ export async function POST(request: Request, { params }: Params) {
 
   const match = await getMatch(id);
   if (!match) return apiError(404, "Maç bulunamadı.");
+  if (new Date(match.startsAt).getTime() <= Date.now()) return apiError(409, MATCH_STARTED_ERROR);
   const member = match.participants.some((p) => p.id === viewer.id);
   // Engellenen oyuncu engelleyenin maçına katılamaz ve istek gönderemez (src/lib/safety.ts)
   if (!member && (await blockedByOrganizer(id, viewer.id))) return apiError(403, BLOCKED_JOIN_ERROR);
@@ -48,6 +49,8 @@ export async function POST(request: Request, { params }: Params) {
       return apiError(404, "Maç bulunamadı.");
     case "already_joined":
       return apiError(409, "Zaten bu maçın kadrosundasın.");
+    case "started":
+      return apiError(409, MATCH_STARTED_ERROR);
     case "full":
       return apiError(409, "Maç dolu, son yer başkası tarafından alındı.");
   }
@@ -56,7 +59,7 @@ export async function POST(request: Request, { params }: Params) {
 /**
  * DELETE /api/matches/:id/participants → maçtan ayrıl ya da bekleyen katılma isteğini geri çek
  * DELETE /api/matches/:id/participants?player=<id> → organizatör bir oyuncuyu kadrodan çıkarır ("Onaylanan Kadro")
- * 204 No Content · 401 giriş yok · 403 organizatör değilsin · 404 maç yok ya da kadroda değil · 409 organizatör ayrılamaz
+ * 204 No Content · 401 giriş yok · 403 organizatör değilsin · 404 maç yok ya da kadroda değil · 409 maç başladı ya da organizatör ayrılamaz
  */
 export async function DELETE(request: Request, { params }: Params) {
   const viewer = await getViewer();
@@ -79,6 +82,8 @@ export async function DELETE(request: Request, { params }: Params) {
       return apiError(404, "Maç bulunamadı.");
     case "not_member":
       return apiError(404, "Bu maçın kadrosunda değilsin.");
+    case "started":
+      return apiError(409, MATCH_STARTED_ERROR);
     case "organizer":
       return apiError(409, "Organizatör kendi maçından ayrılamaz.");
   }

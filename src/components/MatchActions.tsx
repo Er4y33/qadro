@@ -17,6 +17,7 @@ export function MatchActions({
   joined,
   isOrganizer,
   full,
+  started,
   requiresApproval,
   requestStatus,
   pendingRequests,
@@ -26,6 +27,8 @@ export function MatchActions({
   joined: boolean;
   isOrganizer: boolean;
   full: boolean;
+  /** Maç başladıysa kadro kilitlidir: katılma ve ayrılma düğmeleri görünmez */
+  started: boolean;
   requiresApproval: boolean;
   requestStatus: "pending" | "approved" | "declined" | null;
   /** Organizatör için bekleyen istek sayısı */
@@ -84,7 +87,7 @@ export function MatchActions({
             >
               <MessageSquare size={18} /> Takım Sohbeti
             </Link>
-            {!isOrganizer && (
+            {!isOrganizer && !started && (
               <button
                 type="button"
                 disabled={pending}
@@ -96,6 +99,8 @@ export function MatchActions({
             )}
           </div>
         </>
+      ) : started ? (
+        <p className="rounded-xl border border-line py-3.5 text-center font-semibold text-muted">Maç başladı, kadro kapandı</p>
       ) : requestStatus === "pending" ? (
         <>
           <p className="mb-2 flex items-center justify-center gap-1 text-xs font-semibold text-warning">

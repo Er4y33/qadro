@@ -1,3 +1,4 @@
+import "server-only";
 import type { Tx } from "./db";
 import { resolveAttendanceCounts, resolveMvp, resolveOnTime, XP_REWARDS, type XpEvent } from "./gamification";
 

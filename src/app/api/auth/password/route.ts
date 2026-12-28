@@ -7,7 +7,7 @@ import { unauthorized } from "@/lib/session";
 
 /**
  * POST /api/auth/password { current, next }
- * 200 şifre değişti (diğer cihazlardaki oturumlar kapandı) · 400 yeni şifre kısa · 401 mevcut şifre hatalı · 403 demo hesabı
+ * 200 şifre değişti (diğer cihazlardaki oturumlar kapandı) · 400 yeni şifre kısa · 401 mevcut şifre hatalı · 403 demo hesabı · 429 çok fazla hatalı deneme
  */
 export async function POST(request: Request) {
   const viewer = await getViewer();

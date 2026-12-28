@@ -209,7 +209,10 @@ export async function createMatch(input: CreateMatchInput, organizerId: string):
   return id;
 }
 
-export type JoinResult = "joined" | "not_found" | "full" | "already_joined";
+export type JoinResult = "joined" | "not_found" | "full" | "already_joined" | "started";
+
+/** Başlamış maçın kadrosu kilitlidir: XP, "Gelmedi" oyları ve güvenilirlik bu kadroya göre hesaplanır. */
+export const MATCH_STARTED_ERROR = "Maç başladı, kadro artık değişmez.";
 
 /**
  * Maça katılır. Kontenjan kontrolü ile ekleme tek SQL cümlesinde yapılır;
@@ -235,8 +238,12 @@ export async function joinInTransaction(
    * birinci işlem bitene kadar bekler ve sonra güncel kayıt sayısını görür.
    * Böylece iki kişi aynı anda son boş yere tıklasa bile kontenjan asla aşılmaz.
    */
-  const [match] = await tx.query<{ capacity: number }>("SELECT capacity FROM matches WHERE id = $1 FOR UPDATE", [matchId]);
+  const [match] = await tx.query<{ capacity: number; started: boolean }>(
+    "SELECT capacity, starts_at <= now() AS started FROM matches WHERE id = $1 FOR UPDATE",
+    [matchId],
+  );
   if (!match) return "not_found";
+  if (match.started) return "started"; // yoksa oynamamış biri bitmiş maça girip oy verebilir ve XP alabilirdi
   const [state] = await tx.query<{ joined: number; member: boolean }>(
     `SELECT count(*)::int AS joined, bool_or(player_id = $2) AS member FROM match_participants WHERE match_id = $1`,
     [matchId, playerId],
@@ -253,12 +260,16 @@ export async function joinInTransaction(
   return "joined";
 }
 
-export type LeaveResult = "left" | "not_found" | "not_member" | "organizer";
+export type LeaveResult = "left" | "not_found" | "not_member" | "organizer" | "started";
 
 export async function leaveMatch(matchId: string, playerId: string): Promise<LeaveResult> {
   const db = await getDb();
-  const [match] = await db.query<{ organizer_id: string }>("SELECT organizer_id FROM matches WHERE id = $1", [matchId]);
+  const [match] = await db.query<{ organizer_id: string; started: boolean }>(
+    "SELECT organizer_id, starts_at <= now() AS started FROM matches WHERE id = $1",
+    [matchId],
+  );
   if (!match) return "not_found";
+  if (match.started) return "started"; // yoksa gelmeyen oyuncu ayrılıp "Gelmedi" kaydını silebilirdi
   if (match.organizer_id === playerId) return "organizer";
   const deleted = await db.query("DELETE FROM match_participants WHERE match_id = $1 AND player_id = $2 RETURNING player_id", [matchId, playerId]);
   if (deleted.length === 0) return "not_member";
