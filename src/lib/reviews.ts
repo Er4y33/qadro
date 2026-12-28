@@ -5,6 +5,7 @@ import { getMatch, logEvent } from "./matches";
 import { praisesFor } from "./praise";
 import { SPORT_LABELS, type Sport } from "./types";
 import type { LineupSlot, Match } from "./types";
+import { syncMatchXp } from "./xp";
 
 /*
  * Maç sonu değerlendirmeleri ve bunlardan türeyen itibar (güvenilirlik, övgüler).
@@ -84,7 +85,11 @@ export async function submitReviews(
   // Tüm oylar tek işlemde kaydedilir: ortada bir hata olursa hiçbiri kaydedilmez,
   // kullanıcı da "zaten değerlendirdin" hatasına takılmadan tekrar gönderebilir.
   const db = await getDb();
-  await db.transaction(async (tx) => {
+  // Maç satırı kilitlenir: aynı maça aynı anda gelen oylar sıraya girer ve her biri öncekileri görerek XP kararını verir.
+  const saved = await db.transaction(async (tx) => {
+    await tx.query("SELECT 1 FROM matches WHERE id = $1 FOR UPDATE", [matchId]);
+    const done = await tx.query("SELECT 1 FROM match_reviews WHERE match_id = $1 AND reviewer_id = $2 LIMIT 1", [matchId, reviewerId]);
+    if (done.length > 0) return false; // çift tıklama: ilk istek kilidi bırakana kadar bekledi, oylar zaten kayıtlı
     for (const r of reviews) {
       await tx.query(
         `INSERT INTO match_reviews (match_id, reviewer_id, target_id, attended, praise_id, late)
@@ -99,7 +104,10 @@ export async function submitReviews(
         mvpId,
       ]);
     }
+    await syncMatchXp(tx, matchId); // XP, oylarla aynı işlemde yazılır: ya ikisi de kaydedilir ya hiçbiri
+    return true;
   });
+  if (!saved) return { ok: false, status: 409, error: "Bu maçı zaten değerlendirdin." };
   const xp = reviews.length * XP_REWARDS.ratedOthers;
   await logEvent(reviewerId, "match_reviewed", matchId, {
     mvp: mvpId,

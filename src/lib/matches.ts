@@ -1,5 +1,5 @@
 import "server-only";
-import { getDb } from "./db";
+import { getDb, type Tx } from "./db";
 import { getVenue } from "./venues";
 import { capacityFor } from "./sports";
 import { CreateMatchSchema, parseInput, type ParseResult } from "./schemas";
@@ -217,32 +217,40 @@ export type JoinResult = "joined" | "not_found" | "full" | "already_joined";
  */
 export async function joinMatch(matchId: string, playerId: string, slot?: { position: string; x: number; y: number }): Promise<JoinResult> {
   const db = await getDb();
+  const result = await db.transaction((tx) => joinInTransaction(tx, matchId, playerId, slot));
+  if (result === "joined") await logEvent(playerId, "match_joined", matchId, slot ? { position: slot.position } : {});
+  return result;
+}
+
+/** Katılmanın işlem içindeki kısmı. S.O.S yanıtı da aynı işlemde kadroya girip XP yazabilsin diye ayrı durur (src/lib/sos.ts). */
+export async function joinInTransaction(
+  tx: Tx,
+  matchId: string,
+  playerId: string,
+  slot?: { position: string; x: number; y: number },
+): Promise<JoinResult> {
   /*
    * Kontenjan kontrolü ve ekleme tek bir işlemde (transaction) yapılır.
    * "SELECT … FOR UPDATE" maç satırını kilitler: aynı maça aynı anda gelen ikinci istek,
    * birinci işlem bitene kadar bekler ve sonra güncel kayıt sayısını görür.
    * Böylece iki kişi aynı anda son boş yere tıklasa bile kontenjan asla aşılmaz.
    */
-  const result = await db.transaction<JoinResult>(async (tx) => {
-    const [match] = await tx.query<{ capacity: number }>("SELECT capacity FROM matches WHERE id = $1 FOR UPDATE", [matchId]);
-    if (!match) return "not_found";
-    const [state] = await tx.query<{ joined: number; member: boolean }>(
-      `SELECT count(*)::int AS joined, bool_or(player_id = $2) AS member FROM match_participants WHERE match_id = $1`,
-      [matchId, playerId],
-    );
-    if (state.member) return "already_joined";
-    if (state.joined >= match.capacity) return "full";
-    await tx.query("INSERT INTO match_participants (match_id, player_id, position, x, y) VALUES ($1, $2, $3, $4, $5)", [
-      matchId,
-      playerId,
-      slot?.position ?? null,
-      slot?.x ?? null,
-      slot?.y ?? null,
-    ]);
-    return "joined";
-  });
-  if (result === "joined") await logEvent(playerId, "match_joined", matchId, slot ? { position: slot.position } : {});
-  return result;
+  const [match] = await tx.query<{ capacity: number }>("SELECT capacity FROM matches WHERE id = $1 FOR UPDATE", [matchId]);
+  if (!match) return "not_found";
+  const [state] = await tx.query<{ joined: number; member: boolean }>(
+    `SELECT count(*)::int AS joined, bool_or(player_id = $2) AS member FROM match_participants WHERE match_id = $1`,
+    [matchId, playerId],
+  );
+  if (state.member) return "already_joined";
+  if (state.joined >= match.capacity) return "full";
+  await tx.query("INSERT INTO match_participants (match_id, player_id, position, x, y) VALUES ($1, $2, $3, $4, $5)", [
+    matchId,
+    playerId,
+    slot?.position ?? null,
+    slot?.x ?? null,
+    slot?.y ?? null,
+  ]);
+  return "joined";
 }
 
 export type LeaveResult = "left" | "not_found" | "not_member" | "organizer";
