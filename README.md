@@ -64,6 +64,7 @@ npm test
 | `schemas.test.ts` | Zod şemaları: alan alan hata gruplama, takım üyelerinin tekilleştirilmesi, birden çok alana bakan maç kuralları, metin gelen sayıların çevrilmesi, değerlendirme ve bildirim gövdeleri; tek biçimli hata yanıtı (bozuk JSON, nesne olmayan gövde, `{ error, fields }`), Türkçe varsayılan mesajlar |
 | `migrations.test.ts` | Prisma migration'ları boş veritabanına uygulanır: 20 tablo, ikinci çalıştırmada değişiklik yok, varsayılan rol, aynı XP kazancının iki kez yazılamaması, CHECK kuralları, rozet seed'i, bağlantı adresi dönüşümü ve SSL ayarı, ER diyagramı |
 | `roles.test.ts` | Roller: girişsiz `401`, oyuncuya `403`, yöneticiye izin (API ve Server Action yardımcıları), demo hesaplarının kurulması ve tekrar çalıştırmada değişmemesi, yönetici e-posta listesiyle rol verme, kazanılmış rozetin silinememesi |
+| `xp-ledger.test.ts` | Puan geçmişi: toplamların oylardan sıfırdan yapılan hesapla her oyuncuda aynı çıkması, eski maçların aktarılması, kararın değişince XP'nin geri alınması, çift gönderim, S.O.S puanının maç başına bir kez verilmesi, demo sıfırlamada puan birikmemesi, veritabanı rozetleri |
 
 GitHub'a her push'ta **GitHub Actions** lint, tip kontrolü, testler ve build'i otomatik çalıştırır (`.github/workflows/ci.yml`). Yukarıdaki rozet son durumu gösterir.
 
@@ -175,6 +176,9 @@ src/
     ├── leaderboard*.ts  # Şehrin En İyileri: sıralama kuralları ve veritabanı sorgusu
     ├── venues.ts        # Saha kataloğu (kodda tutulan tek veri)
     ├── gamification.ts  # XP, seviye, güvenilirlik, MVP, haftalık seri ve sezon kuralları
+    ├── xp.ts            # Puan geçmişi (xp_transactions): XP yazma, oylarla eşitleme, eski maçları aktarma
+    ├── player-badges.ts # Kazanılan rozetleri kaydetme (user_badges) ve listeleme
+    ├── rewards.ts       # İşlem sonrası ödül özeti: XP, seviye, yeni rozetler (API yanıtı)
     ├── progress.ts      # Onaylı maçlar, MVP ödülleri, seri ve sezon sıralaması (veritabanı)
     ├── sos.ts           # S.O.S çağrıları: başlat, listele, kabul et
     ├── demo.ts          # Demo turu verisi (yalnızca "demo-" maçları)
@@ -227,6 +231,7 @@ Arayüz, Melih Atahan Akgün'ün Figma tasarımlarından birebir koda aktarıld�
 - [x] Onaylı katılım (İstekleri Yönet, Onaylanan Kadro), Filtreler, Ayarlar, herkese açık profil ve Başarını Paylaş
 - [x] Sağlamlık: işlem (transaction) ve satır kilidiyle kontenjan, giriş deneme sınırı (429), zamanında gelme XP'si
 - [x] Roller (oyuncu / yönetici), yönetim sayfası, rozet API'si ve demo hesapları
+- [x] Puan geçmişi (`xp_transactions`), veritabanından yönetilen rozetler ve "İlk Yardım" rozeti
 - [ ] Çevrimdışı çalışma (service worker)
 - [ ] Gerçek zamanlı sohbet (şimdilik 4 saniyede bir yeni mesaj sorgusu)
 - [ ] Anlık bildirim (Web Push)

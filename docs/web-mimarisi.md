@@ -232,6 +232,26 @@ Eskiden şema `src/lib/db/schema.ts` içinde tek bir SQL metniydi ve her soğuk 
 
 **Eşzamanlılık:** Son boş yere iki kişi aynı anda tıklarsa ikisi de girmesin diye katılma bir **işlem (transaction)** içinde yapılır ve maç satırı `SELECT … FOR UPDATE` ile kilitlenir (`src/lib/matches.ts → joinMatch`). İkinci istek birincinin bitmesini bekler, güncel kayıt sayısını görür ve `409 Conflict` alır. Maç sonu oyları da tek işlemde kaydedilir: ortada hata olursa hiçbiri kaydedilmez (`src/lib/reviews.ts`). İşlem desteği `src/lib/db/index.ts → transaction()` içinde, iki sürücü için de (PGlite ve postgres.js) aynı arayüzle yazıldı.
 
+### Puan geçmişi ve rozetler (Aralık 2026)
+
+Eskiden XP hiçbir yere yazılmıyor, her sayfada oylardan yeniden hesaplanıyordu. Artık kazanılan her XP `xp_transactions` tablosunda bir satırdır (`src/lib/xp.ts`); profil, seviye ve sezon sıralaması bu satırları toplar.
+
+| Konu | Nasıl |
+|---|---|
+| Ne zaman yazılır | Değerlendirme gönderilince o maçın XP'si, S.O.S kabul edilince 40 XP. İkisi de asıl kayıtla **aynı transaction** içinde: ya hepsi kaydedilir ya hiçbiri |
+| Aynı puan iki kez yazılamaz | `UNIQUE (player_id, action, ref_key)` + `ON CONFLICT DO NOTHING`. `ref_key` = `match:<maç id>`; her eylem bir maçta en fazla bir kez puan getirir |
+| Aynı anda gelen oylar | Maç satırı `FOR UPDATE` ile kilitlenir. Kilit olmasaydı 2. ve 3. oy birbirini görmez, ikisi de "henüz 3 oy yok" der ve XP hiç yazılmazdı |
+| Karar değişirse | 3 oyla "Geldi" sayılan oyuncu sonraki oylarla "Gelmedi"ye dönerse maç XP'si silinir; MVP'lik eşitlenirse MVP XP'si de |
+| Tarih | `created_at` kaydın değil kazancın tarihidir (maçın başlama saati). Sezon sıralaması bu tarihe bakar |
+| Eski maçlar | `backfillXp` sunucu açılırken eksik satırları tamamlar. Yalnızca ekler, silmez; tekrar çalışması zararsızdır |
+| Rozetler | Tanımlar `badges` tablosundan okunur; hedefe ulaşılınca `user_badges`'e yazılır ve kalıcıdır. Yönetici panelinden eklenen rozet kod değişmeden çalışır |
+
+**Eski maçlar neden SQL migration ile aktarılmadı?** Migration, "en az 3 oy ve çoğunluk" gibi kuralları SQL'de ikinci kez yazmayı gerektirirdi. `backfillXp` ise `gamification.ts`'teki aynı kuralları kullanır. Ayrıca önizleme ve canlı sürüm aynı veritabanını kullanırsa, eski sürümün bu arada kaydettiği oylar da sonraki açılışta tamamlanır.
+
+**Kapatılan açık:** S.O.S çağrısını kabul edip maçtan ayrılan oyuncu, yeni çağrıyı tekrar kabul ederek her turda +40 XP alabiliyordu. Artık bir maçtan S.O.S puanı bir kez alınır; "Kurtarıcı" ilerlemesi de farklı maçları sayar.
+
+**Ödül özeti (`src/lib/rewards.ts`):** Değerlendirme ve S.O.S uçlarının yanıtı `{ xp, totalXp, level, levelUp, newBadges }` alanlarını içerir. Arayüz XP bildirimini, seviye ve rozet pencerelerini buna göre gösterir.
+
 ### REST API
 
 | Metot ve adres | Ne yapar | Yanıtlar |
@@ -256,10 +276,10 @@ Eskiden şema `src/lib/db/schema.ts` içinde tek bir SQL metniydi ve her soğuk 
 | `GET /api/auth/me` | Giriş yapan oyuncu | `200` · `401` |
 | `PATCH /api/auth/me` · `DELETE /api/auth/me` | Ad değiştirir · hesabı siler (anonimleştirir) | `200` / `204` · `400` · `401` · `403` demo hesabı |
 | `POST /api/auth/password` | Şifre değiştirir, diğer cihazlardaki oturumları kapatır | `200` · `400` · `401` mevcut şifre hatalı · `403` |
-| `POST /api/matches/[id]/reviews` | Maç sonu "Takımı Değerlendir" (isteğe bağlı `mvpId`: Maçın Oyuncusu oyu) | `201` · `400` · `401` · `403` bu maçta oynamadın · `404` · `409` maç oynanmadı / zaten değerlendirdin |
+| `POST /api/matches/[id]/reviews` | Maç sonu "Takımı Değerlendir" (isteğe bağlı `mvpId`: Maçın Oyuncusu oyu); yanıtta ödül özeti | `201` · `400` · `401` · `403` bu maçta oynamadın · `404` · `409` maç oynanmadı / zaten değerlendirdin |
 | `GET /api/sos` | Giriş yapan oyuncuya açık S.O.S çağrıları | `200` · `401` |
 | `POST /api/sos` | S.O.S çağrısı başlatır `{ matchId, position }` | `201` · `400` · `401` · `403` kadroda değilsin · `404` · `409` kadro tam / açık çağrı var |
-| `POST /api/sos/[id]/answer` | Çağrıyı kabul eder, kadroya katılır | `201` · `401` · `403` organizatör seni engelledi · `404` · `409` başkası yanıtladı / maç doldu |
+| `POST /api/sos/[id]/answer` | Çağrıyı kabul eder, kadroya katılır; yanıtta ödül özeti | `201` · `401` · `403` organizatör seni engelledi · `404` · `409` başkası yanıtladı / maç doldu |
 | `GET /api/teams` · `POST /api/teams` | Üyesi olduğun takımlar · takım kaydet `{ name, sport, memberIds }` (aynı iş formda Server Action ile de yapılır) | `200` · `201` · `400` doğrulama hatası / birlikte oynamadığın oyuncu · `401` |
 | `DELETE /api/teams/[id]` | Takımı siler (yalnızca kurucu) | `204` · `403` · `404` |
 | `GET /api/season` | İçinde bulunulan sezonun XP sıralaması | `200` |
