@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { SlidersHorizontal, X } from "lucide-react";
+import { CalendarX, SearchX, SlidersHorizontal, X } from "lucide-react";
 import { SPORT_LABELS, type Match, type Sport } from "@/lib/types";
 import { activeFilterCount, DATE_LABELS, DEFAULT_FILTERS, filterMatches, type DateFilter, type MatchFilters } from "@/lib/filters";
+import { EmptyState } from "./EmptyState";
 import { MatchCard } from "./MatchCard";
 import { cn } from "./ui";
 
@@ -52,6 +52,9 @@ export function MatchFeed({ matches, viewerLevel }: { matches: Match[]; viewerLe
   // İlk çizimde (sunucu ile aynı olsun diye) yalnızca branş uygulanır; saat tarayıcıda belli olunca tarih filtresi de çalışır
   const visible = now ? filterMatches(matches, filters, { now, viewerLevel }) : matches.filter((m) => filters.sport === "all" || m.sport === filters.sport);
   const extra = activeFilterCount(filters);
+
+  /** Branş seçimi kalır, yalnızca paneldeki filtreler sıfırlanır */
+  const clearFilters = () => update({ ...DEFAULT_FILTERS, sport: filters.sport });
 
   return (
     <>
@@ -117,7 +120,7 @@ export function MatchFeed({ matches, viewerLevel }: { matches: Match[]; viewerLe
             </Toggle>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={() => update({ ...DEFAULT_FILTERS, sport: filters.sport })} className="flex-1 rounded-xl border border-line py-2.5 text-sm font-semibold">
+            <button type="button" onClick={clearFilters} className="flex-1 rounded-xl border border-line py-2.5 text-sm font-semibold">
               Temizle
             </button>
             <button type="button" onClick={() => setOpen(false)} className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-primary py-2.5 text-sm font-semibold text-on-primary">
@@ -132,14 +135,24 @@ export function MatchFeed({ matches, viewerLevel }: { matches: Match[]; viewerLe
         {visible.map((m) => (
           <MatchCard key={m.id} match={m} />
         ))}
-        {visible.length === 0 && (
-          <p className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-muted lg:col-span-2">
-            {extra > 0 ? "Filtrelerine uyan maç yok. Filtreleri gevşetmeyi dene ya da " : "Bu branşta şu an açık maç yok. "}
-            <Link href="/mac/olustur" className="font-semibold text-primary">
-              ilk ilanı sen aç!
-            </Link>
-          </p>
-        )}
+        {visible.length === 0 &&
+          (extra > 0 ? (
+            <EmptyState
+              icon={SearchX}
+              title="Filtrelerine uyan maç yok"
+              description="Filtreleri temizleyip açık maçların hepsine bakabilirsin."
+              action={{ label: "Filtreleri Temizle", onClick: clearFilters }}
+              className="lg:col-span-2"
+            />
+          ) : (
+            <EmptyState
+              icon={CalendarX}
+              title={filters.sport === "all" ? "Şu an açık maç yok" : "Bu branşta şu an açık maç yok"}
+              description="İlk ilanı sen aç, oyuncular sana katılsın."
+              action={{ label: "Maç Oluştur", href: "/mac/olustur" }}
+              className="lg:col-span-2"
+            />
+          ))}
       </div>
     </>
   );
