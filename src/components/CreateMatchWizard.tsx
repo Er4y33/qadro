@@ -181,7 +181,7 @@ export function CreateMatchWizard({
         <h1 className="mt-5 text-2xl font-bold">Maç Yayında!</h1>
         <p className="mt-2 text-sm text-muted">
           {isPublic
-            ? "İlanın Keşfet'e düştü. Yakındaki oyuncular bildirim alacak."
+            ? "İlanın Keşfet'e düştü. Oyuncular oradan görüp katılabilir."
             : "Gizli maç oluşturuldu. Bağlantıyı paylaşarak oyuncu davet et."}
         </p>
 
