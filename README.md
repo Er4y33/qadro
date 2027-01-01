@@ -65,6 +65,7 @@ npm test
 | `migrations.test.ts` | Prisma migration'ları boş veritabanına uygulanır: 20 tablo, ikinci çalıştırmada değişiklik yok, varsayılan rol, aynı XP kazancının iki kez yazılamaması, CHECK kuralları, rozet seed'i, bağlantı adresi dönüşümü ve SSL ayarı, ER diyagramı |
 | `roles.test.ts` | Roller: girişsiz `401`, oyuncuya `403`, yöneticiye izin (API ve Server Action yardımcıları), demo hesaplarının kurulması ve tekrar çalıştırmada değişmemesi, yönetici e-posta listesiyle rol verme, kazanılmış rozetin silinememesi |
 | `match-list.test.ts` | Başlamış maç yalnızca kadrosuna görünür; demo turunun hiçbir adımı yönetici sayfasına gitmez |
+| `match-rules.test.ts` | Minimum seviye (S.O.S, davet ve onay istisnaları); maç iptali: yetki, bildirimler, S.O.S puanının geri alınması |
 | `standings.test.ts` | Hafta sınırı (Türkiye saatiyle pazartesi 00:00), dönemlere göre XP sıralaması, ilk 10 dışındaki oyuncunun satırı ve hedefi |
 | `admin-panel.test.ts` | XP düzeltme: rol kontrolü, çift gönderim, eş zamanlı istekte toplamın eksiye düşmemesi; puan geçmişi ve şikâyet listesi |
 | `xp-toast.test.ts`, `level-up.test.ts`, `badge-unlocked.test.ts`, `reward-feedback.test.ts` | Ödül geri bildirimi: XP metni, seviye özeti, rozet ikonları ve pencerelerin sırası |
@@ -264,8 +265,10 @@ Arayüz, Melih Atahan Akgün'ün Figma tasarımlarından birebir koda aktarıld�
 - [x] Puan geçmişi (`xp_transactions`), veritabanından yönetilen rozetler ve "İlk Yardım" rozeti
 - [x] Haftalık / sezonluk / tüm zamanlar XP sıralaması; yönetici panelinde şikâyetler, puan geçmişi ve XP düzeltme
 - [x] İşlem sonrası XP bildirimi, seviye atlama ve yeni rozet pencereleri
+- [x] Katılırken minimum seviye kontrolü ve organizatörün maçı iptal etmesi
 - [x] Çevrimdışı ekranı ve service worker
 - [ ] Gerçek zamanlı sohbet (şimdilik 4 saniyede bir yeni mesaj sorgusu)
+- [ ] Şifremi unuttum (e-posta gönderim servisi gerektirir)
 - [ ] Anlık bildirim (Web Push)
 
 ## Yapay zekâ kullanımı

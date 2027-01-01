@@ -3,6 +3,7 @@
  * Her şey örnek verilerle (seed) başlar: "elbistan-basket" 3v3, 6 kişilik, 4 oyuncu kayıtlı, organizatörü Ahmet.
  */
 import { describe, expect, it } from "vitest";
+import { getDb } from "@/lib/db";
 import { authenticate, registerPlayer } from "@/lib/auth";
 import { createMatch, getMatch, joinMatch, leaveMatch, listMatches } from "@/lib/matches";
 import { submitReviews } from "@/lib/reviews";
@@ -25,6 +26,8 @@ describe("Maça katılma ve kontenjan", () => {
   });
 
   it("aynı anda gelen katılma isteklerinde kontenjan aşılmaz", async () => {
+    // Konu kontenjan: örnek maçın minimum seviyesi (10) kaldırılır, seviye kuralı match-rules.test.ts'te denenir
+    await (await getDb()).query("UPDATE matches SET min_level = 1 WHERE id = 'turnuva-antrenmani'");
     // Turnuva antrenmanı: 10 kişilik, 8 kayıtlı → 2 boş yer, 5 oyuncu aynı anda deniyor.
     // Not: PGlite istekleri sıraya koyar; bu test kontenjan kontrolünün SQL cümlesinin içinde yapıldığını doğrular.
     const results = await Promise.all(["can", "burak", "mert", "emre", "baris"].map((p) => joinMatch("turnuva-antrenmani", p)));

@@ -8,10 +8,10 @@ import { getMvpWinners } from "./progress";
  * Bildirimler (Hook modelinde "tetikleyici"): Ayrı bir bildirim tablosu tutulmaz; bildirimler veritabanındaki
  * gerçek olaylardan her açılışta üretilir. Böylece bir olay (ör. istek onayı) geri alınırsa bildirimi de kendiliğinden kalkar.
  * Yalnızca eyleme dönüşebilen olaylar bildirilir: katılma isteği, istek sonucu, okunmamış mesaj, değerlendirme hatırlatması,
- * yaklaşan maç, alınan övgüler ve MVP seçilmek. ("Giriş yaptın" gibi bilgi kirliliği yok.)
+ * yaklaşan maç, maç iptali, alınan övgüler ve MVP seçilmek. ("Giriş yaptın" gibi bilgi kirliliği yok.)
  */
 
-export type NotificationKind = "invite" | "request" | "decision" | "message" | "review" | "upcoming" | "praise" | "mvp";
+export type NotificationKind = "invite" | "request" | "decision" | "message" | "review" | "upcoming" | "praise" | "mvp" | "cancelled";
 
 export interface Notification {
   id: string;
@@ -179,6 +179,26 @@ export async function listNotifications(playerId: string): Promise<Notification[
         at: new Date(new Date(m.starts_at).getTime() + 3 * 3_600_000).toISOString(),
       });
     }
+  }
+
+  // 8. Organizatörün iptal ettiği maçlarım (son 14 gün). Maç silindiği için bilgisi olay kaydından okunur
+  const cancelled = await db.query<{ id: string; title: string; starts_at: string; sos: boolean; created_at: Date }>(
+    `SELECT id::text, payload->>'title' AS title, payload->>'startsAt' AS starts_at,
+            payload->'sosPlayers' @> to_jsonb($1::text) AS sos, created_at
+     FROM user_events
+     WHERE type = 'match_cancelled' AND payload->'notified' @> to_jsonb($1::text) AND created_at > now() - interval '14 days'`,
+    [playerId],
+  );
+  const dayFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  for (const c of cancelled) {
+    items.push({
+      id: `cancel-${c.id}`,
+      kind: "cancelled",
+      title: "Maç iptal edildi",
+      body: `${c.title} · ${dayFmt.format(new Date(c.starts_at))}${c.sos ? " · S.O.S puanı geri alındı" : ""} · Başka bir maça göz at.`,
+      href: "/",
+      at: new Date(c.created_at).toISOString(),
+    });
   }
 
   return items

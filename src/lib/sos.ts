@@ -137,7 +137,7 @@ export async function answerSos(callId: string, playerId: string): Promise<Answe
         [callId, playerId],
       );
       if (!row) return null;
-      const joined = await joinInTransaction(tx, row.match_id, playerId);
+      const joined = await joinInTransaction(tx, row.match_id, playerId, undefined, true);
       if (joined !== "joined") throw new JoinFailed(joined);
       return { ...row, xp: await addSosXp(tx, playerId, row.match_id) };
     });

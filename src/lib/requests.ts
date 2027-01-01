@@ -134,7 +134,7 @@ export async function decideRequest(matchId: string, viewerId: string, playerId:
 
   if (decision === "approve") {
     const slot = request.position && request.x !== null && request.y !== null ? { position: request.position, x: request.x, y: request.y } : undefined;
-    const joined = await joinMatch(matchId, playerId, slot);
+    const joined = await joinMatch(matchId, playerId, slot, true);
     if (joined === "started") return { ok: false, status: 409, error: MATCH_STARTED_ERROR };
     if (joined === "full") return { ok: false, status: 409, error: "Kadro dolu. Önce birini çıkar ya da isteği reddet." };
   }

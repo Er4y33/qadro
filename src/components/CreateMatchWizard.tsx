@@ -100,7 +100,7 @@ export function CreateMatchWizard({
   const [time, setTime] = useState<string | null>(null);
   const [venueId, setVenueId] = useState<string | null>(null);
   const [price, setPrice] = useState(120);
-  const [minLevel, setMinLevel] = useState(5);
+  const [minLevel, setMinLevel] = useState(1); // 1: herkes katılabilir
   const [isPublic, setIsPublic] = useState(true);
   const [requiresApproval, setRequiresApproval] = useState(false);
   const [note, setNote] = useState("");

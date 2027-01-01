@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Lock, MessageSquare, Plus, UserCheck, UsersRound } from "lucide-react";
+import { Gauge, Lock, MessageSquare, Plus, UserCheck, UsersRound } from "lucide-react";
 import { Avatar, ScreenHeader, cn } from "@/components/ui";
 import { MatchActions } from "@/components/MatchActions";
 import { ShareButton } from "@/components/ShareButton";
 import { getRequestStatus, listRequests } from "@/lib/requests";
 import { QadroMap } from "@/components/map/QadroMap";
 import { getVenue } from "@/lib/venues";
-import { getMatch } from "@/lib/matches";
+import { getDb } from "@/lib/db";
+import { getMatch, levelLowError, meetsMinLevel } from "@/lib/matches";
 import { getInvite } from "@/lib/teams";
 import { requireViewer } from "@/lib/session";
 import { SPORT_LABELS } from "@/lib/types";
@@ -31,10 +32,11 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   const started = new Date(match.startsAt).getTime() <= Date.now();
   // Kuralın kendisi sunucuda (src/lib/sos.ts → createSos); burada yalnızca kullanılamayacak düğme gizlenir
   const canCallSos = openSlots > 0 && !started && (isOrganizer || !match.requiresApproval);
-  const [requestStatus, requests, invite] = await Promise.all([
+  const [requestStatus, requests, invite, levelOk] = await Promise.all([
     joined ? null : getRequestStatus(match.id, viewer.id),
     isOrganizer ? listRequests(match.id, viewer.id) : null,
     joined ? null : getInvite(match.id, viewer.id),
+    joined || meetsMinLevel(await getDb(), match.id, match.minLevel, viewer.id),
   ]);
   const pendingRequests = requests?.ok ? requests.requests.length : 0;
 
@@ -85,6 +87,12 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
             {match.requiresApproval && (
               <p className="mt-1 inline-flex items-center gap-1 rounded-md bg-info/15 px-2 py-0.5 text-xs font-semibold text-info">
                 <UserCheck size={13} /> Onaylı katılım: organizatör istekleri onaylıyor
+              </p>
+            )}
+
+            {match.minLevel > 1 && (
+              <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-muted">
+                <Gauge size={13} /> En az {match.minLevel}. seviye
               </p>
             )}
 
@@ -149,7 +157,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
                 </span>
               )}
               {Array.from({ length: Math.min(Math.max(0, openSlots), 4) }).map((_, i) =>
-                !joined && !started ? (
+                !joined && !started && levelOk ? (
                   <Link
                     key={i}
                     href={`/mac/${match.id}/dizilim`}
@@ -187,6 +195,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
               joined={joined}
               isOrganizer={isOrganizer}
               full={openSlots <= 0}
+              levelError={levelOk ? null : levelLowError(match.minLevel)}
               started={started}
               requiresApproval={match.requiresApproval}
               requestStatus={requestStatus}
