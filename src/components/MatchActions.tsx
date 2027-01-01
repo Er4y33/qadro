@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarX, CircleCheck, Crown, Hourglass, MessageSquare, UserCheck, X } from "lucide-react";
 import type { Sport } from "@/lib/types";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 /**
  * Maç detayının alt çubuğu: Katıl / Ayrıl / İstek gönder / İstekleri Yönet / İptal Et (organizatör).
@@ -40,6 +41,8 @@ export function MatchActions({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  /** Ayrıl (kadrodaki oyuncu) ya da İptal Et (organizatör) onayı bekleniyor */
+  const [confirming, setConfirming] = useState(false);
 
   const call = (method: "POST" | "DELETE") =>
     startTransition(async () => {
@@ -52,8 +55,7 @@ export function MatchActions({
       router.refresh();
     });
 
-  const cancelMatch = () => {
-    if (!window.confirm("Maçı iptal etmek istediğine emin misin? Maç silinir ve kadrodaki herkese bildirim gider. Bu işlem geri alınamaz.")) return;
+  const cancelMatch = () =>
     startTransition(async () => {
       setError(null);
       const res = await fetch(`/api/matches/${matchId}`, { method: "DELETE" });
@@ -64,12 +66,28 @@ export function MatchActions({
       }
       setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Maç iptal edilemedi.");
     });
-  };
 
   return (
     // Telefonda ekranın altına sabit; masaüstünde sağ kolonun sonunda normal akışta
     <div className="fixed bottom-0 left-1/2 w-full max-w-[430px] -translate-x-1/2 border-t border-line bg-bg/95 px-5 pt-3 pb-6 backdrop-blur lg:static lg:mt-8 lg:max-w-none lg:translate-x-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
       {error && <p className="mb-2 text-center text-xs font-semibold text-danger">{error}</p>}
+      <ConfirmDialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        {...(isOrganizer
+          ? {
+              title: "Maç iptal edilsin mi?",
+              description: "Maç silinir ve kadrodaki herkese bildirim gider. Bu işlem geri alınamaz.",
+              confirmLabel: "Maçı İptal Et",
+              onConfirm: cancelMatch,
+            }
+          : {
+              title: "Kadrodan ayrılıyor musun?",
+              description: "Yerin başka oyunculara açılır.",
+              confirmLabel: "Ayrıl",
+              onConfirm: () => call("DELETE"),
+            })}
+      />
 
       {isOrganizer && (
         <Link
@@ -108,9 +126,7 @@ export function MatchActions({
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => {
-                  if (window.confirm("Kadrodan ayrılmak istediğine emin misin? Yerin başka oyunculara açılır.")) call("DELETE");
-                }}
+                onClick={() => setConfirming(true)}
                 className="flex w-16 flex-col items-center justify-center rounded-xl border border-danger/40 bg-danger/10 text-[10px] font-semibold text-danger disabled:opacity-50"
               >
                 <X size={18} /> Ayrıl
@@ -120,7 +136,7 @@ export function MatchActions({
               <button
                 type="button"
                 disabled={pending}
-                onClick={cancelMatch}
+                onClick={() => setConfirming(true)}
                 className="flex w-16 flex-col items-center justify-center rounded-xl border border-danger/40 bg-danger/10 text-[10px] font-semibold text-danger disabled:opacity-50"
               >
                 <CalendarX size={18} /> İptal Et

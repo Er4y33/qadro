@@ -31,7 +31,7 @@ export default async function MatchDetailPage({ params }: { params: Promise<{ id
   const openSlots = match.capacity - match.joined;
   const started = new Date(match.startsAt).getTime() <= Date.now();
   // Kuralın kendisi sunucuda (src/lib/sos.ts → createSos); burada yalnızca kullanılamayacak düğme gizlenir
-  const canCallSos = openSlots > 0 && !started && (isOrganizer || !match.requiresApproval);
+  const canCallSos = joined && openSlots > 0 && !started && (isOrganizer || !match.requiresApproval);
   const [requestStatus, requests, invite, levelOk] = await Promise.all([
     joined ? null : getRequestStatus(match.id, viewer.id),
     isOrganizer ? listRequests(match.id, viewer.id) : null,
