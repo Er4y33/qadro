@@ -14,5 +14,5 @@ export default async function SosPage({ searchParams }: { searchParams: Promise<
   if (!match) notFound();
 
   const eligible = await countSosRecipients(match.id);
-  return <SosCall matchId={match.id} matchTitle={match.title} sport={match.sport} eligible={eligible} />;
+  return <SosCall matchId={match.id} matchTitle={match.title} sport={match.sport} startsAt={match.startsAt} eligible={eligible} />;
 }
