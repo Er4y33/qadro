@@ -3,11 +3,11 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleCheck, Crown, Hourglass, MessageSquare, UserCheck, X } from "lucide-react";
+import { CalendarX, CircleCheck, Crown, Hourglass, MessageSquare, UserCheck, X } from "lucide-react";
 import type { Sport } from "@/lib/types";
 
 /**
- * Maç detayının alt çubuğu: Katıl / Ayrıl / İstek gönder / İstekleri Yönet.
+ * Maç detayının alt çubuğu: Katıl / Ayrıl / İstek gönder / İstekleri Yönet / İptal Et (organizatör).
  * İstekler REST API'ye gider; başarılı olunca sayfa sunucudan yeniden çizilir (router.refresh).
  * Onaylı katılımlı maçta POST 202 Accepted döner: istek organizatöre iletilmiştir.
  */
@@ -17,6 +17,7 @@ export function MatchActions({
   joined,
   isOrganizer,
   full,
+  levelError,
   started,
   requiresApproval,
   requestStatus,
@@ -27,6 +28,8 @@ export function MatchActions({
   joined: boolean;
   isOrganizer: boolean;
   full: boolean;
+  /** Oyuncunun seviyesi yetmiyorsa gösterilecek açıklama */
+  levelError: string | null;
   /** Maç başladıysa kadro kilitlidir: katılma ve ayrılma düğmeleri görünmez */
   started: boolean;
   requiresApproval: boolean;
@@ -48,6 +51,20 @@ export function MatchActions({
       }
       router.refresh();
     });
+
+  const cancelMatch = () => {
+    if (!window.confirm("Maçı iptal etmek istediğine emin misin? Maç silinir ve kadrodaki herkese bildirim gider. Bu işlem geri alınamaz.")) return;
+    startTransition(async () => {
+      setError(null);
+      const res = await fetch(`/api/matches/${matchId}`, { method: "DELETE" });
+      if (res.ok) {
+        router.push("/");
+        router.refresh();
+        return;
+      }
+      setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Maç iptal edilemedi.");
+    });
+  };
 
   return (
     // Telefonda ekranın altına sabit; masaüstünde sağ kolonun sonunda normal akışta
@@ -99,6 +116,16 @@ export function MatchActions({
                 <X size={18} /> Ayrıl
               </button>
             )}
+            {isOrganizer && !started && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={cancelMatch}
+                className="flex w-16 flex-col items-center justify-center rounded-xl border border-danger/40 bg-danger/10 text-[10px] font-semibold text-danger disabled:opacity-50"
+              >
+                <CalendarX size={18} /> İptal Et
+              </button>
+            )}
           </div>
         </>
       ) : started ? (
@@ -123,6 +150,8 @@ export function MatchActions({
         </p>
       ) : full ? (
         <p className="rounded-xl border border-line py-3.5 text-center font-semibold text-muted">Kadro dolu</p>
+      ) : levelError ? (
+        <p className="rounded-xl border border-line py-3.5 text-center text-sm font-semibold text-muted">{levelError}</p>
       ) : (
         // Her branşta önce sahada/kortta bir yer seçilir (src/lib/courts.ts)
         <Link

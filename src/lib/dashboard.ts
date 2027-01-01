@@ -16,6 +16,7 @@ export const EVENT_LABELS: Record<string, string> = {
   match_created: "Maç oluşturma",
   match_joined: "Maça katılma",
   match_left: "Maçtan ayrılma",
+  match_cancelled: "Maç iptali",
   match_reviewed: "Maç değerlendirme",
   sos_created: "S.O.S başlatma",
   sos_answered: "S.O.S yanıtlama",

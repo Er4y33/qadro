@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CalendarClock, ChevronLeft, Crown, Handshake, MessageSquare, Sparkles, UserCheck, UserPlus, UsersRound } from "lucide-react";
+import { Bell, CalendarClock, CalendarX, ChevronLeft, Crown, Handshake, MessageSquare, Sparkles, UserCheck, UserPlus, UsersRound } from "lucide-react";
 import { cn } from "@/components/ui";
 import { MarkAllRead } from "@/components/MarkAllRead";
 import { listNotifications, type Notification, type NotificationKind } from "@/lib/notifications";
@@ -63,6 +63,7 @@ const ICONS: Record<NotificationKind, { icon: typeof Bell; tone: string }> = {
   upcoming: { icon: CalendarClock, tone: "border-primary/50 bg-primary/10 text-primary" },
   praise: { icon: Sparkles, tone: "border-warning/50 bg-warning/10 text-warning" },
   mvp: { icon: Crown, tone: "border-warning/50 bg-warning/10 text-warning" },
+  cancelled: { icon: CalendarX, tone: "border-danger/50 bg-danger/10 text-danger" },
 };
 
 const TZ = "Europe/Istanbul";
