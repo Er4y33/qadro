@@ -6,7 +6,7 @@
 
 Bu depo, **Web Programlama** ve **Oyunlaştırma Uygulamaları** derslerinin ortak dönem projesidir.
 
-🔗 **Canlı site:** [qadro-three.vercel.app](https://qadro-three.vercel.app/) · 🎓 **Oyunlaştırma demosu:** [qadro-three.vercel.app/demo](https://qadro-three.vercel.app/demo)
+🔗 **Canlı site:** [qadro-three.vercel.app](https://qadro-three.vercel.app/) · 🎓 **Oyunlaştırma demosu:** [qadro-three.vercel.app/demo](https://qadro-three.vercel.app/demo) · 🎨 **Tasarım:** [Figma dosyası](https://www.figma.com/design/Cp8Y3CEBaEeAWEdOOd1ikx/) ve [tıklanabilir prototip](https://www.figma.com/proto/Cp8Y3CEBaEeAWEdOOd1ikx/?node-id=1-30&starting-point-node-id=1-30)
 
 ## Teknolojiler
 
@@ -297,9 +297,10 @@ Projede yapay zekâ desteği kullandık. Kodun, testlerin ve belgelerin büyük 
 
 | Katkı | Kim | Nerede |
 |---|---|---|
-| Ekran tasarımları ve renkler | Melih | Figma → `src/app/globals.css`, `src/components/` |
+| Ekran tasarımları, renkler ve tıklanabilir prototip | Melih | [Figma](https://www.figma.com/design/Cp8Y3CEBaEeAWEdOOd1ikx/) → `src/app/globals.css`, `src/components/` |
 | Branş temaları, branşa özel saha, övgü ve Maç Geçmişi tasarımı | Melih | [Kasım güncellemesi](docs/kasim-tasarim-guncellemesi.md) |
 | XP bildirimi, seviye atlama ve rozet pencereleri | Melih | [#15](https://github.com/Er4y33/qadro/pull/15): `XpToast`, `LevelUpDialog`, `BadgeUnlocked` |
+| Boş durum ekranları, S.O.S sayacı, maç saatleri | Melih | [#18](https://github.com/Er4y33/qadro/pull/18), [#19](https://github.com/Er4y33/qadro/pull/19) |
 | Rakip analizi ve çıkış planı | Melih | [#16](https://github.com/Er4y33/qadro/pull/16): [Rakip analizi](docs/rakip-analizi.md) |
 | Oyunlaştırma rotası, maç, S.O.S, değerlendirme ve sohbet akışları | Eray | [Rota belgesi](docs/oyunlastirma-rotasi.md), `src/lib/` |
 | Google Play hazırlığı: yasal sayfalar, bildirme ve engelleme, çevrimdışı ekran | Eray | [#1](https://github.com/Er4y33/qadro/pull/1), [#2](https://github.com/Er4y33/qadro/pull/2), [#3](https://github.com/Er4y33/qadro/pull/3), [#4](https://github.com/Er4y33/qadro/pull/4), [#5](https://github.com/Er4y33/qadro/pull/5) |
@@ -307,3 +308,4 @@ Projede yapay zekâ desteği kullandık. Kodun, testlerin ve belgelerin büyük 
 | Roller, yönetim sayfası, puan geçmişi ve rozetler | Eray | [#8](https://github.com/Er4y33/qadro/pull/8), [#9](https://github.com/Er4y33/qadro/pull/9) |
 | Güvenlik incelemesi | Eray | [#10](https://github.com/Er4y33/qadro/pull/10) |
 | Yönetici paneli, XP sıralaması ve demo turu düzeltmesi | Eray | [#11](https://github.com/Er4y33/qadro/pull/11), [#12](https://github.com/Er4y33/qadro/pull/12), [#13](https://github.com/Er4y33/qadro/pull/13) |
+| Ödül pencerelerinin gerçek puana bağlanması, minimum seviye ve maç iptali | Eray | [#17](https://github.com/Er4y33/qadro/pull/17), [#20](https://github.com/Er4y33/qadro/pull/20) |
