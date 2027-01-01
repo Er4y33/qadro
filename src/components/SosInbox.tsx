@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LifeBuoy } from "lucide-react";
 import type { OpenSosCall } from "@/lib/sos";
 import { SPORT_EMOJI } from "@/lib/sports";
+import { EmptyState } from "./EmptyState";
 import { RewardFeedback, type Reward } from "./RewardFeedback";
 
 const timeFmt = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" });
@@ -26,9 +27,11 @@ type NextBadge = { name: string; current: number; target: number };
 export function SosInbox({ calls, nextBadge }: { calls: OpenSosCall[]; nextBadge?: NextBadge }) {
   if (calls.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-line p-4 text-center text-sm text-muted">
-        Şu an çevrende açık bir S.O.S çağrısı yok.
-      </p>
+      <EmptyState
+        icon={LifeBuoy}
+        title="Şu an açık S.O.S çağrısı yok"
+        description="Bir maçta son dakika oyuncu eksilirse çağrısı burada görünür."
+      />
     );
   }
   return (

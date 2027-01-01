@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { AlertTriangle, Crown, Hourglass } from "lucide-react";
+import { AlertTriangle, CalendarX, Crown, Hourglass } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader, cn } from "@/components/ui";
 import { getMatchHistory, groupByMonth, type HistoryEntry } from "@/lib/history";
 import { isSport, SPORT_EMOJI } from "@/lib/sports";
@@ -48,12 +49,13 @@ export default async function MatchHistoryPage({ searchParams }: { searchParams:
         </section>
 
         {groups.length === 0 && (
-          <p className="mt-6 rounded-2xl border border-dashed border-line p-6 text-center text-sm text-muted">
-            {sport ? `Henüz ${SPORT_LABELS[sport].toLocaleLowerCase("tr")} maçı oynamadın.` : "Henüz oynanmış maçın yok."}{" "}
-            <Link href="/" className="font-semibold text-primary">
-              Maç bul →
-            </Link>
-          </p>
+          <EmptyState
+            icon={CalendarX}
+            title={sport ? `Henüz ${SPORT_LABELS[sport].toLocaleLowerCase("tr")} maçı oynamadın` : "Henüz oynanmış maçın yok"}
+            description="Oynadığın maçlar, kazandığın XP ve övgüler burada birikir."
+            action={{ label: "Maç Bul", href: "/" }}
+            className="mt-6"
+          />
         )}
 
         {groups.map((g) => (

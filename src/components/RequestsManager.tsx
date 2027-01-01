@@ -3,9 +3,10 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Crown, Star, UserMinus, X } from "lucide-react";
+import { Check, Crown, Inbox, Star, UserMinus, X } from "lucide-react";
 import type { PendingRequest } from "@/lib/requests";
 import { POSITION_NAMES } from "@/lib/praise";
+import { EmptyState } from "./EmptyState";
 import { Avatar, SectionTitle } from "./ui";
 
 interface RosterPlayer {
@@ -76,7 +77,11 @@ export function RequestsManager({
         <section>
           <SectionTitle>Bekleyen İstekler ({requests.length})</SectionTitle>
           {requests.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-line p-5 text-center text-sm text-muted">Şu an bekleyen istek yok.</p>
+            <EmptyState
+              icon={Inbox}
+              title="Bekleyen istek yok"
+              description="Maçına katılmak isteyen oyuncular burada onayını bekler."
+            />
           ) : (
             <ul className="space-y-3">
               {requests.map((r) => (
