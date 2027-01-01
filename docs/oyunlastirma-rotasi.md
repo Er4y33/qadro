@@ -148,7 +148,7 @@ Sadece puan, rozet ve liderlik tablosu (PBL) eklemek yüzeysel oyunlaştırma ol
 
 **Küresel liderlik tablosu kullanılmaz.** Kullanıcıların büyük çoğunluğu en altta kalır ve motivasyonu düşer. Bunun yerine **yerel ve göreli** tablolar kullanılır: mahalle, arkadaşlar ve benzer seviyedeki oyuncular. Böylece zorluk ulaşılabilir kalır.
 
-Maç oluştururken seçilen **minimum seviye** de aynı amaca hizmet eder: "Ne çok kolay, ne de imkânsız" maçlar.
+Maç oluştururken seçilen **minimum seviye** de aynı amaca hizmet eder ve katılırken sunucuda kontrol edilir (S.O.S yanıtı ve organizatörün daveti muaftır): "Ne çok kolay, ne de imkânsız" maçlar.
 
 ---
 

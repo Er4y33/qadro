@@ -259,7 +259,8 @@ Eskiden XP hiçbir yere yazılmıyor, her sayfada oylardan yeniden hesaplanıyor
 | `GET /api/matches` | Maç listesi | `200` |
 | `POST /api/matches` | Maç oluşturur; gövdede `teamId` varsa takımın üyelerine davet gider (yanıtta `invited`) | `201` + `Location` başlığı · `400` doğrulama hatası |
 | `GET /api/matches/[id]` | Tek maç (kadronun adlarıyla; giriş gerekir) | `200` · `401` · `404` |
-| `POST /api/matches/[id]/participants` | Maça katılır; onaylı katılımlı maçta istek gönderir | `201` kadrodasın · `202 Accepted` istek organizatöre iletildi · `403` organizatör seni engelledi · `404` · `409` başlamış / dolu / zaten kadroda / isteğin zaten var |
+| `DELETE /api/matches/[id]` | Organizatör, başlamamış maçı iptal eder; kadro, bekleyen istekler ve davetliler bildirim alır, S.O.S puanı geri alınır | `204` · `401` · `403` organizatör değilsin · `404` · `409` maç başladı |
+| `POST /api/matches/[id]/participants` | Maça katılır; onaylı katılımlı maçta istek gönderir | `201` kadrodasın · `202 Accepted` istek organizatöre iletildi · `403` organizatör seni engelledi / seviyen yetmiyor · `404` · `409` başlamış / dolu / zaten kadroda / isteğin zaten var |
 | `DELETE /api/matches/[id]/participants` | Maçtan ayrılır ya da bekleyen isteği geri çeker; `?player=<id>` ile organizatör birini kadrodan çıkarır | `204` · `403` · `404` · `409` maç başladı / organizatör ayrılamaz |
 | `GET /api/matches/[id]/requests` | Bekleyen istekler, her oyuncunun güvenilirliğiyle | `200` · `401` · `403` organizatör değilsin · `404` |
 | `PATCH /api/matches/[id]/requests/[playerId]` | İsteği onaylar ya da reddeder `{ decision }` | `200` · `400` · `403` · `404` · `409` kadro dolu |
