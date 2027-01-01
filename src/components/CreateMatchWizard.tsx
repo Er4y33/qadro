@@ -19,7 +19,8 @@ import { FORMATS, SPORT_EMOJI } from "@/lib/sports";
 import { cn } from "./ui";
 import { errorMessages } from "@/lib/api-errors";
 
-const TIMES = ["18:00", "19:00", "20:00", "21:00", "22:00", "23:00"];
+/** Seçilebilen başlangıç saatleri: 08:00–23:00, saat başı (hafta sonu sabah maçları da açılabilsin) */
+export const TIMES = Array.from({ length: 16 }, (_, i) => `${String(i + 8).padStart(2, "0")}:00`);
 const STEPS = ["Branş ve Format", "Zaman ve Konum", "Kurallar ve Onay"];
 
 interface DayOption {
@@ -342,7 +343,7 @@ export function CreateMatchWizard({
 
             <section>
               <h2 className="mb-3 font-bold">Saat</h2>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 {TIMES.map((t) => (
                   <button
                     key={t}

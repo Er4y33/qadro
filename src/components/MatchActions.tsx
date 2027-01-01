@@ -91,7 +91,9 @@ export function MatchActions({
               <button
                 type="button"
                 disabled={pending}
-                onClick={() => call("DELETE")}
+                onClick={() => {
+                  if (window.confirm("Kadrodan ayrılmak istediğine emin misin? Yerin başka oyunculara açılır.")) call("DELETE");
+                }}
                 className="flex w-16 flex-col items-center justify-center rounded-xl border border-danger/40 bg-danger/10 text-[10px] font-semibold text-danger disabled:opacity-50"
               >
                 <X size={18} /> Ayrıl

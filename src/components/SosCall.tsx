@@ -8,6 +8,16 @@ import { Check, X } from "lucide-react";
 import { CITY } from "@/lib/leaderboard";
 import { cn } from "./ui";
 
+/** Maça kalan süre: "01:45:00"; bir günden uzunsa "2 gün 03:10:00". Süre dolunca "Maç başladı". */
+export function countdownLabel(msLeft: number): string {
+  const total = Math.floor(msLeft / 1000);
+  if (total <= 0) return "Maç başladı";
+  const days = Math.floor(total / 86_400);
+  const clock = [Math.floor((total % 86_400) / 3600), Math.floor((total % 3600) / 60), total % 60]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+  return days > 0 ? `${days} gün ${clock}` : clock;
+}
 
 /**
  * S.O.S (Joker) çağrısı: Maça kısa süre kala eksik kalan kadroyu tamamlamak için
@@ -19,11 +29,14 @@ export function SosCall({
   matchId,
   matchTitle,
   sport,
+  startsAt,
   eligible,
 }: {
   matchId: string;
   matchTitle: string;
   sport: Sport;
+  /** Maçın başlangıcı (ISO): geri sayım buna göre işler */
+  startsAt: string;
   /** Çağrıyı görecek oyuncu sayısı: kadroda olmayan herkes */
   eligible: number;
 }) {
@@ -44,21 +57,18 @@ export function SosCall({
       if (res.status === 201) setSent(true);
       else setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Çağrı gönderilemedi.");
     });
-  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [msLeft, setMsLeft] = useState<number | null>(null);
 
   // Geri sayım yalnızca tarayıcıda başlar; sunucu ile istemci arasında saat farkı oluşmasın diye.
   useEffect(() => {
-    setSecondsLeft(105 * 60);
-    const t = setInterval(() => setSecondsLeft((s) => (s && s > 0 ? s - 1 : 0)), 1000);
+    // Kalan süre her saniye saatten yeniden hesaplanır; sekme arka planda yavaşlasa bile sayaç kaymaz.
+    const tick = () => setMsLeft(new Date(startsAt).getTime() - Date.now());
+    tick();
+    const t = setInterval(tick, 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [startsAt]);
 
-  const clock =
-    secondsLeft === null
-      ? "--:--:--"
-      : [Math.floor(secondsLeft / 3600), Math.floor((secondsLeft % 3600) / 60), secondsLeft % 60]
-          .map((n) => String(n).padStart(2, "0"))
-          .join(":");
+  const clock = msLeft === null ? "--:--:--" : countdownLabel(msLeft);
 
   return (
     <main className="flex flex-1 flex-col px-5 pt-5 pb-8">

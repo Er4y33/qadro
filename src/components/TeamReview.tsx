@@ -6,6 +6,7 @@ import { Check, Crown, PartyPopper, X } from "lucide-react";
 import type { LineupSlot, Sport } from "@/lib/types";
 import { BADGES } from "@/lib/badges";
 import { POSITION_NAMES, praisesFor } from "@/lib/praise";
+import { SPORT_EMOJI } from "@/lib/sports";
 import { RewardFeedback, type Reward } from "./RewardFeedback";
 import { Avatar, ProgressBar, cn } from "./ui";
 
@@ -151,7 +152,7 @@ export function TeamReview({
       <section className="mx-5 mt-4 rounded-3xl border border-line bg-surface p-5">
         <div className="flex flex-col items-center text-center">
           <span className="rounded-full border-2 border-line p-1">
-            <Avatar player={slot.player} size={72} badge="⚽" badgeTone="success" />
+            <Avatar player={slot.player} size={72} badge={SPORT_EMOJI[sport]} badgeTone="success" />
           </span>
           <h2 className="mt-3 text-2xl font-bold">{slot.player.name}</h2>
           <p className="text-sm text-muted">{POSITION_NAMES[slot.position] ?? (slot.position || "Oyuncu")}</p>
