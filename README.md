@@ -8,6 +8,42 @@ Bu depo, **Web Programlama** ve **Oyunlaştırma Uygulamaları** derslerinin ort
 
 🔗 **Canlı site:** [qadro-three.vercel.app](https://qadro-three.vercel.app/) · 🎓 **Oyunlaştırma demosu:** [qadro-three.vercel.app/demo](https://qadro-three.vercel.app/demo) · 🎨 **Tasarım:** [Figma dosyası](https://www.figma.com/design/Cp8Y3CEBaEeAWEdOOd1ikx/) ve [tıklanabilir prototip](https://www.figma.com/proto/Cp8Y3CEBaEeAWEdOOd1ikx/?node-id=1-30&starting-point-node-id=1-30)
 
+## Amaç ve hedef kullanıcı
+
+**Sorun:** Halı saha maçları son dakika iptalleri ve gelmeyen oyuncular yüzünden yarım kalıyor. **Amaç:** Eksik oyuncuyu hızlı bulmak ve söz veren oyuncunun gerçekten gelmesini sağlamak.
+
+| Hedef kullanıcı | İhtiyacı | Qadro'da karşılığı |
+|---|---|---|
+| Maç arayan oyuncu | Takımı olmasa da yakınında oynayacak maç bulmak | Maç listesi, filtreler, harita, minimum seviye |
+| Maçı düzenleyen organizatör | Kadroyu doldurmak, güvenilir oyuncu seçmek | Maç oluşturma, onaylı katılım, S.O.S çağrısı, takımla davet |
+| Düzenli oynayan arkadaş grubu | Kadroyu ve sohbeti tek yerde tutmak | Takımlarım, takım sohbeti, maç sonu değerlendirme |
+
+Uygulama futbol, basketbol, voleybol ve tenisi kapsar; örnek sahalar Kahramanmaraş ve Elbistan'dadır.
+
+## Ekran görüntüleri
+
+Görüntüler örnek veriyle alındı; canlı sitedeki sayılar farklı olabilir.
+
+### Telefon
+
+| Profil (koyu tema) | Profil (açık tema) | Yeni rozet |
+|---|---|---|
+| <img src="docs/ekranlar/telefon-profil-koyu.png" width="240" alt="Telefonda koyu temalı profil ekranı"> | <img src="docs/ekranlar/telefon-profil-acik.png" width="240" alt="Telefonda açık temalı profil ekranı"> | <img src="docs/ekranlar/telefon-rozet.png" width="240" alt="Telefonda İlk Yardım rozeti penceresi"> |
+
+### Bilgisayar
+
+**Ana sayfa, koyu tema**
+
+![Bilgisayarda koyu temalı ana sayfa](docs/ekranlar/masaustu-ana-koyu.png)
+
+**Ana sayfa, açık tema**
+
+![Bilgisayarda açık temalı ana sayfa](docs/ekranlar/masaustu-ana-acik.png)
+
+**Yönetim sayfası** (yalnızca yönetici)
+
+![Bilgisayarda yönetim sayfası](docs/ekranlar/masaustu-yonetim.png)
+
 ## Teknolojiler
 
 | Katman | Seçim |
@@ -49,13 +85,222 @@ Bir PostgreSQL bağlantısı (`DATABASE_URL`, `.env` dosyasında) gerektiren kom
 
 Tarayıcıda `http://localhost:3000` adresini açın. Arayüz responsive: telefonda tek kolon ve alt menü, bilgisayarda kenar menülü tam ekran düzen. Telefon görünümünü bilgisayarda denemek için F12 → cihaz simgesi.
 
+## Veritabanı şeması (ER diyagramı)
+
+20 tablo. Diyagram `npm run er` ile `prisma/schema.prisma` dosyasından üretilir ([docs/er-diyagrami.md](docs/er-diyagrami.md)). PK: birincil anahtar, FK: yabancı anahtar, UK: tekil.
+
+```mermaid
+erDiagram
+  players {
+    String id PK
+    String name
+    String initials
+    String color
+    Int level
+    Float rating
+    Int overall
+    String email UK "boş olabilir"
+    String password_hash "boş olabilir"
+    enum role
+    DateTime notifications_seen_at "boş olabilir"
+    DateTime terms_accepted_at "boş olabilir"
+    DateTime created_at
+  }
+  matches {
+    String id PK
+    String venue_id
+    String title
+    String sport
+    String format
+    DateTime starts_at
+    Int price
+    Int capacity
+    Int min_level
+    Boolean is_public
+    Boolean requires_approval
+    String note
+    String organizer_id FK
+    DateTime created_at
+  }
+  match_participants {
+    String match_id PK, FK
+    String player_id PK, FK
+    String position "boş olabilir"
+    Float x "boş olabilir"
+    Float y "boş olabilir"
+    DateTime joined_at
+  }
+  join_requests {
+    String match_id PK, FK
+    String player_id PK, FK
+    String status
+    String position "boş olabilir"
+    Float x "boş olabilir"
+    Float y "boş olabilir"
+    DateTime created_at
+    DateTime decided_at "boş olabilir"
+  }
+  match_reviews {
+    String match_id PK, FK
+    String reviewer_id PK, FK
+    String target_id PK, FK
+    Boolean attended
+    Boolean late
+    String praise_id "boş olabilir"
+    DateTime created_at
+  }
+  match_mvp_votes {
+    String match_id PK, FK
+    String voter_id PK, FK
+    String target_id FK
+    DateTime created_at
+  }
+  sos_calls {
+    BigInt id PK
+    String match_id FK
+    String position
+    String created_by FK
+    DateTime created_at
+    DateTime expires_at
+    String answered_by FK "boş olabilir"
+    DateTime answered_at "boş olabilir"
+  }
+  messages {
+    BigInt id PK
+    String match_id FK
+    String sender_id FK
+    String body
+    DateTime created_at
+  }
+  chat_reads {
+    String match_id PK, FK
+    String player_id PK, FK
+    BigInt last_read_id
+  }
+  teams {
+    String id PK
+    String owner_id FK
+    String name
+    String sport
+    DateTime created_at
+  }
+  team_members {
+    String team_id PK, FK
+    String player_id PK, FK
+  }
+  match_invites {
+    String match_id PK, FK
+    String player_id PK, FK
+    String invited_by FK
+    String team_id FK "boş olabilir"
+    DateTime created_at
+  }
+  reports {
+    BigInt id PK
+    String reporter_id FK
+    String target_id FK
+    BigInt message_id FK "boş olabilir"
+    String reason
+    String note
+    DateTime created_at
+  }
+  blocks {
+    String blocker_id PK, FK
+    String blocked_id PK, FK
+    DateTime created_at
+  }
+  sessions {
+    String token_hash PK
+    String player_id FK
+    DateTime created_at
+    DateTime expires_at
+  }
+  login_attempts {
+    BigInt id PK
+    String email
+    String ip
+    DateTime created_at
+  }
+  user_events {
+    BigInt id PK
+    String player_id FK "boş olabilir"
+    String type
+    String match_id "boş olabilir"
+    Json payload
+    DateTime created_at
+  }
+  xp_transactions {
+    BigInt id PK
+    String player_id FK
+    String action
+    Int amount
+    String match_id FK "boş olabilir"
+    String ref_key
+    DateTime created_at
+  }
+  badges {
+    String id PK
+    String name
+    String description
+    String icon
+    String hexad
+    String stat
+    Int target
+    Boolean active
+    Int sort_order
+    DateTime created_at
+    DateTime updated_at
+  }
+  user_badges {
+    String player_id PK, FK
+    String badge_id PK, FK
+    DateTime earned_at
+  }
+  players ||--o{ matches : "organizer_id"
+  matches ||--o{ match_participants : "match_id"
+  players ||--o{ match_participants : "player_id"
+  matches ||--o{ join_requests : "match_id"
+  players ||--o{ join_requests : "player_id"
+  matches ||--o{ match_reviews : "match_id"
+  players ||--o{ match_reviews : "reviewer_id"
+  players ||--o{ match_reviews : "target_id"
+  matches ||--o{ match_mvp_votes : "match_id"
+  players ||--o{ match_mvp_votes : "voter_id"
+  players ||--o{ match_mvp_votes : "target_id"
+  matches ||--o{ sos_calls : "match_id"
+  players ||--o{ sos_calls : "created_by"
+  players o|--o{ sos_calls : "answered_by"
+  matches ||--o{ messages : "match_id"
+  players ||--o{ messages : "sender_id"
+  matches ||--o{ chat_reads : "match_id"
+  players ||--o{ chat_reads : "player_id"
+  players ||--o{ teams : "owner_id"
+  teams ||--o{ team_members : "team_id"
+  players ||--o{ team_members : "player_id"
+  matches ||--o{ match_invites : "match_id"
+  players ||--o{ match_invites : "player_id"
+  players ||--o{ match_invites : "invited_by"
+  teams o|--o{ match_invites : "team_id"
+  players ||--o{ reports : "reporter_id"
+  players ||--o{ reports : "target_id"
+  messages o|--o{ reports : "message_id"
+  players ||--o{ blocks : "blocker_id"
+  players ||--o{ blocks : "blocked_id"
+  players ||--o{ sessions : "player_id"
+  players o|--o{ user_events : "player_id"
+  players ||--o{ xp_transactions : "player_id"
+  matches o|--o{ xp_transactions : "match_id"
+  players ||--o{ user_badges : "player_id"
+  badges ||--o{ user_badges : "badge_id"
+```
+
 ## Testler
 
 ```bash
 npm test
 ```
 
-146 otomatik test (`tests/` klasörü):
+214 otomatik test (`tests/` klasörü):
 
 | Dosya | Ne test ediliyor |
 |---|---|
@@ -238,6 +483,48 @@ Oyunlaştırma kuralları `src/lib/gamification.ts` dosyasındadır ve **D6 çer
 - **MVP, haftalık seri, sezonlar ve S.O.S** veritabanında çalışır; ayrıntılar ve kuramsal gerekçeler [rota belgesinde](docs/oyunlastirma-rotasi.md).
 - **Demo:** [`/demo`](https://qadro-three.vercel.app/demo) sayfasındaki rehberli tur, her ekrandaki mekaniği ve dayandığı kuramı gösterir.
 
+### Puan kuralları
+
+| Eylem | Puan | Koşul |
+|---|---|---|
+| Maça gelmek | 50 XP | En az 3 oy verilmiş ve "Gelmedi" oyları yarıyı geçmemiş |
+| Zamanında gelmek | 15 XP | Maça gelmiş sayılmak ve "Geç kaldı" oylarının yarıyı geçmemesi |
+| Takım arkadaşını değerlendirmek | 10 XP | Değerlendirilen her oyuncu için |
+| S.O.S çağrısına yanıt vermek | 40 XP | Çağrıyı kabul edip kadroya girmek; maç başına bir kez |
+| Maçın oyuncusu (MVP) seçilmek | 25 XP | En az 2 oy almak ve tek başına önde olmak |
+
+Her kazanç `xp_transactions` tablosuna bir satır olarak yazılır. Oyuncu, eylem ve maç birlikte tekil olduğu için aynı puan iki kez yazılamaz.
+
+### Rozetler
+
+| Rozet | Koşul |
+|---|---|
+| İlk Düdük | İlk maçını oyna |
+| İlk Yardım | İlk S.O.S çağrısına yanıt ver |
+| Kurtarıcı | 5 S.O.S çağrısına yanıt ver |
+| Demir Adam | Üst üste 10 maça zamanında gel |
+| Adil Oyuncu | 20 maç sonunda takım arkadaşlarını değerlendir |
+| Organizatör | 5 maç organize et |
+| Saha Kaşifi | 5 farklı tesiste oyna |
+| Çok Yönlü | 3 farklı branşta maç oyna |
+| Maçın Yıldızı | 10 kez MVP seçil |
+
+Bunlar başlangıç değerleridir; yönetici hedefleri `/yonetim` sayfasından değiştirebilir. Rozetler XP vermez.
+
+### Seviye eşikleri
+
+Bir sonraki seviye için gereken XP: `100 × seviye^1,35` (yuvarlanır).
+
+| Geçiş | Gereken XP | Toplam XP |
+|---|---|---|
+| 1 → 2 | 100 | 100 |
+| 2 → 3 | 255 | 355 |
+| 3 → 4 | 441 | 796 |
+| 4 → 5 | 650 | 1.446 |
+| 5 → 6 | 878 | 2.324 |
+
+Üst seviye sınırı yoktur.
+
 ## Tasarım
 
 Arayüz, Melih Atahan Akgün'ün Figma tasarımlarından birebir koda aktarıldı. Ayarlar, Filtreler, İstekleri Yönet, Onaylanan Kadro, Başarını Paylaş ve oyuncu profili ekranları, Figma tasarımları gelmeden mevcut tasarım diliyle (aynı renkler ve bileşenler) yapıldı; tasarımlar gelince görünümleri güncellenecek. Renkler `src/app/globals.css` içinde CSS değişkeni olarak tanımlı; tema değiştirmek için yalnızca bu dosyayı güncellemek yeterli.
@@ -300,7 +587,7 @@ Projede yapay zekâ desteği kullandık. Kodun, testlerin ve belgelerin büyük 
 | Ekran tasarımları, renkler ve tıklanabilir prototip | Melih | [Figma](https://www.figma.com/design/Cp8Y3CEBaEeAWEdOOd1ikx/) → `src/app/globals.css`, `src/components/` |
 | Branş temaları, branşa özel saha, övgü ve Maç Geçmişi tasarımı | Melih | [Kasım güncellemesi](docs/kasim-tasarim-guncellemesi.md) |
 | XP bildirimi, seviye atlama ve rozet pencereleri | Melih | [#15](https://github.com/Er4y33/qadro/pull/15): `XpToast`, `LevelUpDialog`, `BadgeUnlocked` |
-| Boş durum ekranları, S.O.S sayacı, maç saatleri | Melih | [#18](https://github.com/Er4y33/qadro/pull/18), [#19](https://github.com/Er4y33/qadro/pull/19) |
+| Boş durum ekranları, S.O.S sayacı, maç saatleri | Melih | [#18](https://github.com/Er4y33/qadro/pull/18), [#19](https://github.com/Er4y33/qadro/pull/19), [#22](https://github.com/Er4y33/qadro/pull/22) |
 | Rakip analizi ve çıkış planı | Melih | [#16](https://github.com/Er4y33/qadro/pull/16): [Rakip analizi](docs/rakip-analizi.md) |
 | Oyunlaştırma rotası, maç, S.O.S, değerlendirme ve sohbet akışları | Eray | [Rota belgesi](docs/oyunlastirma-rotasi.md), `src/lib/` |
 | Google Play hazırlığı: yasal sayfalar, bildirme ve engelleme, çevrimdışı ekran | Eray | [#1](https://github.com/Er4y33/qadro/pull/1), [#2](https://github.com/Er4y33/qadro/pull/2), [#3](https://github.com/Er4y33/qadro/pull/3), [#4](https://github.com/Er4y33/qadro/pull/4), [#5](https://github.com/Er4y33/qadro/pull/5) |
